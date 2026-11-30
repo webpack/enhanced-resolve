@@ -2119,8 +2119,9 @@ describe("TsconfigPathsPlugin", () => {
 			JSON.stringify({ compilerOptions: { paths: { "@/*": paths } } });
 
 		before(() => {
-			dir = fs.mkdtempSync(
-				path.join(os.tmpdir(), "enhanced-resolve-tsconfig-"),
+			// The resolver returns real paths; macOS's temporary directory is a symlink
+			dir = fs.realpathSync(
+				fs.mkdtempSync(path.join(os.tmpdir(), "enhanced-resolve-tsconfig-")),
 			);
 			for (const name of ["a", "b"]) {
 				fs.mkdirSync(path.join(dir, name));
