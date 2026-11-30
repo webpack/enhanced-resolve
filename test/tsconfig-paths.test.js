@@ -2136,6 +2136,61 @@ describe("TsconfigPathsPlugin", () => {
 			fs.rmdirSync(dir);
 		});
 
+		it("should not reuse a map for another config with the same contents", (t, done) => {
+			write(path.join("a", "tsconfig.json"), pathsConfig(["./*"]));
+			write(path.join("b", "tsconfig.json"), pathsConfig(["./*"]));
+			const shared = Buffer.from(pathsConfig(["./*"]));
+			let reads = 0;
+			const resolver = ResolverFactory.createResolver({
+				fileSystem: {
+					...fs,
+					readFile: /** @type {typeof fs.readFile} */ (
+						/** @type {unknown} */ (
+							/**
+							 * @param {string} file file
+							 * @param {(err: Error | null, data?: Buffer) => void} callback callback
+							 * @returns {void}
+							 */
+							(file, callback) => {
+								if (path.basename(file) === "tsconfig.json") {
+									reads++;
+									return callback(null, shared);
+								}
+								fs.readFile(file, callback);
+							}
+						)
+					),
+				},
+				extensions: [".ts"],
+				tsconfig: true,
+			});
+			resolver.resolve({}, path.join(dir, "a"), "@/x", {}, (err, a) => {
+				if (err) return done(err);
+				assert.strictEqual(a, path.join(dir, "a", "x.ts"));
+				resolver.resolve({}, path.join(dir, "b"), "@/x", {}, (err2, b) => {
+					if (err2) return done(err2);
+					assert.strictEqual(b, path.join(dir, "b", "x.ts"));
+					// one read per resolve: the cache miss reuses the parsed root
+					assert.strictEqual(reads, 2);
+					done();
+				});
+			});
+		});
+
+		it("should resolve with a tsconfig that is a JSON primitive", () => {
+			const resolver = ResolverFactory.createResolver({
+				fileSystem: new CachedInputFileSystem(fs, 60000),
+				extensions: [".ts"],
+				tsconfig: path.join(dir, "tsconfig.json"),
+				useSyncFileSystemCalls: true,
+			});
+			write("tsconfig.json", "true");
+			assert.strictEqual(
+				resolver.resolveSync({}, dir, "./a/x"),
+				path.join(dir, "a", "x.ts"),
+			);
+		});
+
 		it("should use the new paths once the file system is purged", () => {
 			const cachedFileSystem = new CachedInputFileSystem(fs, 60000);
 			const resolver = ResolverFactory.createResolver({

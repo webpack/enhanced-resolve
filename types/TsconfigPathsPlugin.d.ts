@@ -15,9 +15,15 @@ declare class TsconfigPathsPlugin {
 	/**
 	 * Paths maps by the parsed tsconfig.json they were built from; a cached
 	 * file system hands back the same object until the file changes.
-	 * @type {WeakMap<JsonObject, TsconfigPathsMap>}
+	 * @type {WeakMap<JsonObject, { configPath: string, map: TsconfigPathsMap }>}
 	 */
-	_pathsMapCache: WeakMap<JsonObject, TsconfigPathsMap>;
+	_pathsMapCache: WeakMap<
+		JsonObject,
+		{
+			configPath: string;
+			map: TsconfigPathsMap;
+		}
+	>;
 	/**
 	 * @param {Resolver} resolver the resolver
 	 * @returns {void}
@@ -68,12 +74,14 @@ declare class TsconfigPathsPlugin {
 	 * A map built from one file alone is cacheable by that file's parsed object.
 	 * @param {Resolver} resolver the resolver
 	 * @param {string} absTsconfigPath absolute path to tsconfig.json
+	 * @param {JsonObject} parsed the parsed tsconfig.json
 	 * @param {(err: Error | null, result?: TsconfigPathsMap, cacheable?: boolean) => void} callback the callback
 	 * @returns {void}
 	 */
 	_buildTsconfigPathsMap(
 		resolver: Resolver,
 		absTsconfigPath: string,
+		parsed: JsonObject,
 		callback: (
 			err: Error | null,
 			result?: TsconfigPathsMap,
@@ -147,6 +155,24 @@ declare class TsconfigPathsPlugin {
 		configFilePath: string,
 		fileDependencies: Set<string>,
 		visitedConfigPaths: Set<string> | undefined,
+		callback: (err: Error | null, result?: Tsconfig) => void,
+	): void;
+	/**
+	 * Apply `extends` to a parsed tsconfig.json and record its file dependencies
+	 * @param {Resolver} resolver the resolver
+	 * @param {string} configFilePath absolute path to tsconfig.json
+	 * @param {JsonObject} parsed the parsed tsconfig.json
+	 * @param {Set<string>} fileDependencies the file dependencies
+	 * @param {Set<string>} visited config paths being loaded (for circular extends detection)
+	 * @param {(err: Error | null, result?: Tsconfig) => void} callback callback
+	 * @returns {void}
+	 */
+	_expandTsconfig(
+		resolver: Resolver,
+		configFilePath: string,
+		parsed: JsonObject,
+		fileDependencies: Set<string>,
+		visited: Set<string>,
 		callback: (err: Error | null, result?: Tsconfig) => void,
 	): void;
 }
