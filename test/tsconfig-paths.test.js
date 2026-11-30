@@ -2,12 +2,13 @@
 
 const assert = require("assert");
 const fs = require("fs");
+const os = require("os");
 
 const path = require("path");
 
 const { ResolverFactory } = require("../");
 const CachedInputFileSystem = require("../lib/CachedInputFileSystem");
-const { describe, it } = require("./_runner");
+const { after, before, describe, it } = require("./_runner");
 
 const fileSystem = new CachedInputFileSystem(fs, 4000);
 
@@ -2088,6 +2089,97 @@ describe("TsconfigPathsPlugin", () => {
 					);
 					done();
 				},
+			);
+		});
+	});
+
+	describe("when the tsconfig changes", () => {
+		/** @type {string} */
+		let dir;
+		/** @type {string[]} */
+		const files = [];
+		/** @type {string[]} */
+		const dirs = [];
+
+		/**
+		 * @param {string} name file name relative to the temporary directory
+		 * @param {string} content file content
+		 */
+		const write = (name, content) => {
+			const file = path.join(dir, name);
+			if (!files.includes(file)) files.push(file);
+			fs.writeFileSync(file, content);
+		};
+
+		/**
+		 * @param {string[]} paths what `@/*` maps to
+		 * @returns {string} tsconfig content
+		 */
+		const pathsConfig = (paths) =>
+			JSON.stringify({ compilerOptions: { paths: { "@/*": paths } } });
+
+		before(() => {
+			dir = fs.mkdtempSync(
+				path.join(os.tmpdir(), "enhanced-resolve-tsconfig-"),
+			);
+			for (const name of ["a", "b"]) {
+				fs.mkdirSync(path.join(dir, name));
+				dirs.push(path.join(dir, name));
+				write(path.join(name, "x.ts"), "");
+			}
+		});
+
+		after(() => {
+			// `fs.rmSync` needs Node.js 14.14, older runtimes run this suite too.
+			for (const file of files) fs.unlinkSync(file);
+			for (const directory of dirs) fs.rmdirSync(directory);
+			fs.rmdirSync(dir);
+		});
+
+		it("should use the new paths once the file system is purged", () => {
+			const cachedFileSystem = new CachedInputFileSystem(fs, 60000);
+			const resolver = ResolverFactory.createResolver({
+				fileSystem: cachedFileSystem,
+				extensions: [".ts"],
+				tsconfig: path.join(dir, "tsconfig.json"),
+				useSyncFileSystemCalls: true,
+			});
+			write("tsconfig.json", pathsConfig(["a/*"]));
+			assert.strictEqual(
+				resolver.resolveSync({}, dir, "@/x"),
+				path.join(dir, "a", "x.ts"),
+			);
+			assert.strictEqual(
+				resolver.resolveSync({}, dir, "@/x"),
+				path.join(dir, "a", "x.ts"),
+			);
+			write("tsconfig.json", pathsConfig(["b/*"]));
+			cachedFileSystem.purge(path.join(dir, "tsconfig.json"));
+			assert.strictEqual(
+				resolver.resolveSync({}, dir, "@/x"),
+				path.join(dir, "b", "x.ts"),
+			);
+		});
+
+		it("should use the new paths of an extended config once it is purged", () => {
+			const cachedFileSystem = new CachedInputFileSystem(fs, 60000);
+			const resolver = ResolverFactory.createResolver({
+				fileSystem: cachedFileSystem,
+				extensions: [".ts"],
+				tsconfig: path.join(dir, "tsconfig.json"),
+				useSyncFileSystemCalls: true,
+			});
+			write("tsconfig.json", JSON.stringify({ extends: "./base.json" }));
+			write("base.json", pathsConfig(["a/*"]));
+			assert.strictEqual(
+				resolver.resolveSync({}, dir, "@/x"),
+				path.join(dir, "a", "x.ts"),
+			);
+			write("base.json", pathsConfig(["b/*"]));
+			cachedFileSystem.purge(path.join(dir, "base.json"));
+			assert.strictEqual(
+				resolver.resolveSync({}, dir, "@/x"),
+				path.join(dir, "b", "x.ts"),
 			);
 		});
 	});
