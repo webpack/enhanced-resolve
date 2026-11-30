@@ -1,5 +1,13 @@
 # enhanced-resolve
 
+## 5.27.1
+
+### Patch Changes
+
+- Resolve a relative symlink whose target uses `..` to the right file when its parent directory is reached through other symlinks. (by [@alexander-akait](https://github.com/alexander-akait) in [#723](https://github.com/webpack/enhanced-resolve/pull/723))
+
+- Reuse the `TsconfigPathsPlugin` paths map while the tsconfig file is unchanged in the file system cache, instead of rebuilding it for every resolve. (by [@alexander-akait](https://github.com/alexander-akait) in [#718](https://github.com/webpack/enhanced-resolve/pull/718))
+
 ## 5.27.0
 
 ### Minor Changes
