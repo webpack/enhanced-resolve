@@ -69,7 +69,7 @@
     "@types/node": "^24.10.4",
     "cspell": "^10.0.0",
     "eslint": "^9.39.2",
-    "eslint-config-webpack": "^4.9.5",
+    "eslint-config-webpack": "^5.1.1",
     "husky": "^9.1.7",
     "lint-staged": "^17.0.4",
     "memfs": "^4.56.11",
