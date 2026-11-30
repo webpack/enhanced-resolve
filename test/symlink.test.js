@@ -253,6 +253,53 @@ describe("symlink", () => {
 				);
 			});
 		}
+
+		describe("with a relative symlink whose parent is reached through other symlinks", () => {
+			// real/deep/dir/link.js -> ../../file.js, alias -> real/deep, entry -> alias/dir
+			const nestedPath = path.join(__dirname, "temp-nested-symlinks");
+			const expected = path.join(nestedPath, "real", "file.js");
+
+			beforeEach(() => {
+				fs.mkdirSync(path.join(nestedPath, "real", "deep", "dir"), {
+					recursive: true,
+				});
+				fs.writeFileSync(expected, "");
+				fs.symlinkSync(
+					path.join("real", "deep"),
+					path.join(nestedPath, "alias"),
+					"dir",
+				);
+				fs.symlinkSync(
+					path.join("alias", "dir"),
+					path.join(nestedPath, "entry"),
+					"dir",
+				);
+				fs.symlinkSync(
+					path.join("..", "..", "file.js"),
+					path.join(nestedPath, "real", "deep", "dir", "link.js"),
+					"file",
+				);
+			});
+
+			afterEach(() => {
+				fs.rmSync(nestedPath, { recursive: true, force: true });
+			});
+
+			it("should resolve to the real file", (t, done) => {
+				resolve(nestedPath, "./entry/link.js", (err, filename) => {
+					if (err) return done(err);
+					assert.strictEqual(filename, expected);
+					done();
+				});
+			});
+
+			it("should resolve to the real file sync", () => {
+				assert.strictEqual(
+					resolve.sync(nestedPath, "./entry/link.js"),
+					expected,
+				);
+			});
+		});
 	} else {
 		it("cannot test symlinks because we have no permission to create them", () => {
 			// Nothing
