@@ -282,7 +282,14 @@ describe("symlink", () => {
 			});
 
 			afterEach(() => {
-				fs.rmSync(nestedPath, { recursive: true, force: true });
+				fs.unlinkSync(path.join(nestedPath, "real", "deep", "dir", "link.js"));
+				fs.unlinkSync(path.join(nestedPath, "entry"));
+				fs.unlinkSync(path.join(nestedPath, "alias"));
+				fs.unlinkSync(expected);
+				fs.rmdirSync(path.join(nestedPath, "real", "deep", "dir"));
+				fs.rmdirSync(path.join(nestedPath, "real", "deep"));
+				fs.rmdirSync(path.join(nestedPath, "real"));
+				fs.rmdirSync(nestedPath);
 			});
 
 			it("should resolve to the real file", (t, done) => {
