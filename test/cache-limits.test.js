@@ -8,7 +8,7 @@ const { cachedCdUp, cdUp } = require("../lib/DescriptionFileUtils");
 const TsconfigPathsPlugin = require("../lib/TsconfigPathsPlugin");
 const getPaths = require("../lib/getPaths");
 const { processExportsField } = require("../lib/util/entrypoints");
-const { PATH_CACHE_LIMIT } = require("../lib/util/path");
+const { PATH_CACHE_LIMIT, createCachedBasename } = require("../lib/util/path");
 const { describe, it } = require("./_runner");
 
 /** @import { TsconfigPathsData, TsconfigPathsMap } from "../lib/Resolver.js" */
@@ -44,14 +44,26 @@ describe("cache limits", () => {
 				path.join(missing, `d${i}`),
 			);
 		}
-		assert.deepStrictEqual(
-			getPathsCached(
-				/** @type {import("../lib/Resolver").FileSystem} */ (fileSystem),
-				first,
-			).paths,
-			paths,
+		const reloaded = getPathsCached(
+			/** @type {import("../lib/Resolver").FileSystem} */ (fileSystem),
+			first,
 		);
+		// A new array shows the cache started over
+		assert.notStrictEqual(reloaded.paths, paths);
+		assert.deepStrictEqual(reloaded.paths, paths);
 		assert.deepStrictEqual(paths, getPaths(first).paths);
+	});
+
+	it("should count every suffix of one path in the basename cache", () => {
+		const cachedBasename = createCachedBasename();
+		const file = path.join(missing, "file.js");
+		for (let i = 0; i <= PATH_CACHE_LIMIT; i++) {
+			cachedBasename.fn(file, `.x${i}`);
+		}
+		const inner = cachedBasename.cache.get(file);
+		assert.ok(inner);
+		assert.strictEqual(inner.size, 1);
+		assert.strictEqual(cachedBasename.fn(file, ".js"), "file");
 	});
 
 	it("should keep matching an exports field past the limit", () => {
