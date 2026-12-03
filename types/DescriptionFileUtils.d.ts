@@ -31,6 +31,13 @@ export type Result = {
 	content: Resolver.JsonObject;
 };
 /**
+ * Same as `cdUp`, but hands back the same string for a directory, so the maps
+ * keyed by it hash each parent once instead of once per resolve.
+ * @param {string} directory directory
+ * @returns {string | null} parent directory or null
+ */
+export function cachedCdUp(directory: string): string | null;
+/**
  * Walk up one directory. Called once per package-root candidate and once per
  * `described-resolve` (to find the enclosing description file), so it's on
  * the resolver's hot path.
