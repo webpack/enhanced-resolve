@@ -15,7 +15,6 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 // Installed by the browser CI job only
-// eslint-disable-next-line import-x/no-extraneous-dependencies
 const { chromium } = require("playwright");
 const webpack = require("webpack");
 
