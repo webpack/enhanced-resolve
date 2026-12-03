@@ -145,6 +145,21 @@ declare class Resolver {
 		callback: ResolveCallback,
 	): void;
 	/**
+	 * @param {Context | string | URL} context context information object, or the context path (a path or a `file:` URL) when no context is provided
+	 * @param {string | URL | ResolveContext | ResolveCallback=} parent context path (a path or a `file:` URL) or (when no context) resolve context or callback
+	 * @param {string | URL | ResolveContext | ResolveCallback=} specifier request string (or a `file:` URL) or (when no context) resolve context or callback
+	 * @param {ResolveContext | ResolveCallback=} resolveContext resolve context or callback when no resolve context is provided
+	 * @param {ResolveCallback=} callback callback function
+	 * @returns {void}
+	 */
+	_resolve(
+		context: Context | string | URL,
+		parent?: (string | URL | ResolveContext | ResolveCallback) | undefined,
+		specifier?: (string | URL | ResolveContext | ResolveCallback) | undefined,
+		resolveContext?: (ResolveContext | ResolveCallback) | undefined,
+		callback?: ResolveCallback | undefined,
+	): void;
+	/**
 	 * @param {ResolveStepHook} hook hook
 	 * @param {ResolveRequest} request request
 	 * @param {null | string} message string
