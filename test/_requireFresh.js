@@ -1,5 +1,6 @@
 // eslint-disable-next-line jsdoc/ts-ban-ts-comment -- `jest` is not typed
 // @ts-nocheck
+/* global jest */
 "use strict";
 
 /**
@@ -9,9 +10,12 @@
  */
 module.exports = (id) => {
 	let mod;
-	// jest keeps its own module registry; `jest` is in module scope, not global
-	if (typeof jest !== "undefined") {
-		// eslint-disable-next-line no-undef
+	// jest keeps its own module registry; `jest` is in module scope, not global.
+	// Bun has a `jest` without `isolateModules` and uses `require.cache`
+	if (
+		typeof jest !== "undefined" &&
+		typeof jest.isolateModules === "function"
+	) {
 		jest.isolateModules(() => {
 			mod = require(id);
 		});
