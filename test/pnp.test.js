@@ -310,6 +310,32 @@ describe("pnp", () => {
 		);
 	});
 
+	it("should call a throwing callback once when pnp doesn't manage the issuer", () => {
+		pnpApi.ignoredIssuers.add(`${path.resolve(__dirname, "fixtures")}/`);
+		const syncResolver = ResolverFactory.createResolver({
+			fileSystem: nodeFileSystem,
+			useSyncFileSystemCalls: true,
+			pnpApi,
+			modules: ["node_modules"],
+		});
+		let calls = 0;
+		assert.throws(
+			() =>
+				syncResolver.resolve(
+					{},
+					path.resolve(__dirname, "fixtures"),
+					"m2/b.js",
+					{},
+					() => {
+						calls++;
+						throw new Error("callback failed");
+					},
+				),
+			/callback failed/,
+		);
+		assert.strictEqual(calls, 1);
+	});
+
 	it("should handle the exports field when using PnP", (t, done) => {
 		pnpApi.mocks.set("m1", path.resolve(fixture, "pkg3"));
 		resolver.resolve(

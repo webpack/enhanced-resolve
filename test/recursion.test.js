@@ -103,4 +103,45 @@ describe("recursion detection", () => {
 			);
 		});
 	});
+
+	describe("with deep paths", () => {
+		/**
+		 * @param {() => void} fn resolve call
+		 */
+		const assertCleanFailure = (fn) => {
+			assert.throws(fn, (err) => {
+				assert.ok(!(err instanceof RangeError), String(err));
+				assert.ok(
+					/Recursion in resolving|Can't resolve/.test(
+						/** @type {Error} */ (err).message,
+					),
+				);
+				return true;
+			});
+		};
+
+		it("should not overflow the stack looking for a description file", () => {
+			const resolver = ResolverFactory.createResolver({
+				fileSystem: nodeFileSystem,
+				useSyncFileSystemCalls: true,
+			});
+			const context = path.join(
+				fixtures,
+				...Array.from({ length: 1000 }, () => "d"),
+			);
+			assertCleanFailure(() => resolver.resolveSync({}, context, "./a"));
+		});
+
+		it("should not overflow the stack when roots and an alias grow the path", () => {
+			// `/a/x` -> `<root>/a/x` -> `/a/<root>/a/x` -> ...
+			const resolver = ResolverFactory.createResolver({
+				fileSystem: nodeFileSystem,
+				useSyncFileSystemCalls: true,
+				extensions: [".js", ".ts", ".json"],
+				alias: [{ name: "/*", alias: "/a/*" }],
+				roots: [fixtures],
+			});
+			assertCleanFailure(() => resolver.resolveSync({}, fixtures, "/a/x"));
+		});
+	});
 });
