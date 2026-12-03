@@ -2770,6 +2770,42 @@ describe("TsconfigPathsPlugin", () => {
 			);
 		});
 
+		it("should keep the reference map small with symlinks into their own project", () => {
+			const links = Array.from({ length: 8 }, (_, i) => `self${i}`);
+			const root = writeFiles({
+				"tsconfig.json": {
+					references: links.map((link) => ({ path: `./project/${link}` })),
+				},
+				"project/tsconfig.json": {
+					compilerOptions: { paths: { "~/*": ["./x/*"] } },
+				},
+				"project/x/y.ts": "",
+			});
+			for (const link of links) {
+				fs.symlinkSync(
+					path.join(root, "project"),
+					path.join(root, "project", link),
+					"junction",
+				);
+			}
+			const resolver = ResolverFactory.createResolver({
+				fileSystem: new CachedInputFileSystem(fs, 4000),
+				extensions: [".ts"],
+				symlinks: false,
+				tsconfig: {
+					configFile: path.join(root, "tsconfig.json"),
+					references: "auto",
+				},
+				useSyncFileSystemCalls: true,
+			});
+			const start = Date.now();
+			assert.strictEqual(
+				resolver.resolveSync({}, path.join(root, "project", "self0"), "~/y"),
+				path.join(root, "project", "x", "y.ts"),
+			);
+			assert.ok(Date.now() - start < 5000);
+		});
+
 		it("should rebuild the paths map when a reference symlink moves", () => {
 			const root = writeFiles({
 				"tsconfig.json": { references: [{ path: "./link" }] },
