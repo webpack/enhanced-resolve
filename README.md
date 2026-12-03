@@ -874,22 +874,8 @@ Tips for writing your own plugin:
 Each step of a resolve runs inside the previous one, so a resolve uses call stack in proportion to its number of steps:
 
 - A resolve that takes more than 256 steps fails with a `Recursion in resolving` error, like a cycle does. An alias hop takes about 4 steps, so this allows about 60 chained aliases.
-- `resolveSync` and resolves with `useSyncFileSystemCalls` run the whole resolve on one stack. Realistic configs use a small part of the default Node.js stack.
-- The callback of an async `resolve` runs synchronously with `useSyncFileSystemCalls`, and on an `unsafeCache` hit with `descriptionFiles: []`. Starting the next resolve inside that callback then grows the same stack, so a long chain of such resolves can overflow it. Start the next one with `process.nextTick` or `setImmediate` instead:
-
-```js
-const resolveAll = (requests, callback) => {
-	const next = (i) => {
-		if (i === requests.length) return callback();
-		resolver.resolve({}, __dirname, requests[i], {}, (err) => {
-			if (err) return callback(err);
-			// May run synchronously: do not nest the next resolve in this stack
-			process.nextTick(next, i + 1);
-		});
-	};
-	next(0);
-};
-```
+- `resolveSync` and resolves with `useSyncFileSystemCalls` run the whole resolve on one stack. Even a resolve that hits the 256-step limit uses about a third of the default Node.js stack.
+- The callback of an async `resolve` runs synchronously with `useSyncFileSystemCalls`, and on an `unsafeCache` hit with `descriptionFiles: []`. A resolve started inside such a callback runs on the same stack, so after 8 nested resolves the next one waits for `process.nextTick`. Chains of resolves started from callbacks do not overflow the stack; `resolveSync` never waits.
 
 ## Escaping
 
