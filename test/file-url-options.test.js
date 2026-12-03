@@ -571,3 +571,51 @@ describe("file: URL resolve context and request", () => {
 		});
 	});
 });
+
+describe("file: URL edge cases", () => {
+	const fixtures = path.resolve(__dirname, "fixtures");
+	const bFile = path.resolve(fixtures, "b.js");
+	const resolver = ResolverFactory.createResolver({
+		extensions: [".js"],
+		fileSystem: new CachedInputFileSystem(fs, 4000),
+	});
+	const syncResolver = ResolverFactory.createResolver({
+		extensions: [".js"],
+		fileSystem: new CachedInputFileSystem(fs, 4000),
+		useSyncFileSystemCalls: true,
+	});
+
+	it("resolveSync should accept a URL parent without a context", () => {
+		assert.strictEqual(
+			syncResolver.resolveSync(pathToFileURL(`${fixtures}/`), "./b.js"),
+			bFile,
+		);
+	});
+
+	it("resolvePromise should accept a URL parent without a context", async () => {
+		assert.strictEqual(
+			await resolver.resolvePromise(pathToFileURL(`${fixtures}/`), "./b.js"),
+			bFile,
+		);
+	});
+
+	it("should fail to resolve an invalid file: URL request", (t, done) => {
+		resolver.resolve({}, fixtures, "file://host/b.js", {}, (err) => {
+			assert.ok(err instanceof Error);
+			done();
+		});
+	});
+
+	it("should fail to resolve from an invalid file: URL parent", (t, done) => {
+		resolver.resolve({}, "file://host/dir", "./b.js", {}, (err) => {
+			assert.ok(err instanceof Error);
+			done();
+		});
+	});
+
+	it("resolvePromise should reject an invalid file: URL parent", async () => {
+		await assert.rejects(
+			resolver.resolvePromise({}, new URL("file://host/dir"), "./b.js"),
+		);
+	});
+});

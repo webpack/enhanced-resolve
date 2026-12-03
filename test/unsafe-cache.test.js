@@ -321,3 +321,24 @@ describe("unsafe-cache", () => {
 		});
 	});
 });
+
+describe("unsafe-cache with a context JSON can't encode", () => {
+	it("resolves without caching", (t, done) => {
+		const fixtures = path.join(__dirname, "fixtures");
+		/** @type {import("../").UnsafeCache} */
+		const cache = {};
+		const resolver = resolve.ResolverFactory.createResolver({
+			fileSystem: new resolve.CachedInputFileSystem(require("fs"), 4000),
+			unsafeCache: cache,
+		});
+		/** @type {Record<string, unknown>} */
+		const context = {};
+		context.self = context;
+		resolver.resolve(context, fixtures, "./a.js", {}, (err, result) => {
+			if (err) return done(err);
+			assert.strictEqual(result, path.join(fixtures, "a.js"));
+			assert.strictEqual(Object.keys(cache).length, 0);
+			done();
+		});
+	});
+});

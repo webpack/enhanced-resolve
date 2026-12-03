@@ -293,3 +293,10 @@ describe("identifier", () => {
 		});
 	});
 });
+
+describe("parseIdentifier with an invalid file: URL", () => {
+	it("returns null", () => {
+		assert.strictEqual(parseIdentifier("file://host/a.js"), null);
+		assert.strictEqual(parseIdentifier("file:///a%2Fb.js"), null);
+	});
+});

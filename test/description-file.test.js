@@ -148,3 +148,40 @@ describe("self-reference negative case", () => {
 		});
 	});
 });
+
+describe("description file content", () => {
+	for (const name of ["null", "number", "string", "boolean"]) {
+		it(`resolves a package whose package.json is a ${name}`, () => {
+			const resolver = ResolverFactory.createResolver({
+				fileSystem: new CachedInputFileSystem(fs, 4000),
+				useSyncFileSystemCalls: true,
+			});
+			const context = path.join(fixtures, "non-object-description-file");
+			assert.strictEqual(
+				resolver.resolveSync({}, context, `${name}-pkg`),
+				path.join(context, "node_modules", `${name}-pkg`, "index.js"),
+			);
+		});
+	}
+
+	it("keeps the parse error message the same on every resolve", () => {
+		const resolver = ResolverFactory.createResolver({
+			fileSystem: new CachedInputFileSystem(fs, 4000),
+			useSyncFileSystemCalls: true,
+		});
+		const context = path.join(fixtures, "bad-description-file");
+		/** @type {string[]} */
+		const messages = [];
+		for (let i = 0; i < 3; i++) {
+			assert.throws(
+				() => resolver.resolveSync({}, context, "."),
+				(/** @type {Error} */ err) => {
+					messages.push(err.message);
+					return true;
+				},
+			);
+		}
+		assert.strictEqual(messages[1], messages[0]);
+		assert.strictEqual(messages[2], messages[0]);
+	});
+});
