@@ -8,6 +8,10 @@ export type StackNode = {
 	 */
 	depth: number;
 	/**
+	 * first entry of the resolve
+	 */
+	root: StackNode;
+	/**
 	 * hook name
 	 */
 	name: string | undefined;
@@ -40,12 +44,15 @@ export type Failure = {
 	request: ResolveRequest;
 	error: Error | undefined;
 	hits: StackNode[];
+	depth: number;
+	tooDeep: boolean;
 };
 export type Fields = Record<string | symbol, unknown>;
 export type FailedRequests = {
 	failures: Map<string, Failure[]>;
 	hits: StackNode[];
 	untracked: number;
+	tooDeep: number;
 };
 /**
  * @param {FailedRequests} state state

@@ -336,6 +336,15 @@ describe("extension-alias", () => {
 			assert.ok(steps() < 3000, `took ${steps()} steps`);
 		});
 
+		it("should fail a chain past the depth limit in linear time", () => {
+			const { resolver, steps } = createChain(40, false, true);
+			assert.throws(
+				() => resolver.resolveSync({}, "/p", "./x0.js"),
+				/more than 256 steps/,
+			);
+			assert.ok(steps() < 3000, `took ${steps()} steps`);
+		});
+
 		it("should fail a cycle in linear time", () => {
 			const { resolver, steps } = createChain(16, true, true);
 			assert.throws(
