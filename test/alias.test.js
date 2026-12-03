@@ -772,6 +772,48 @@ describe("alias that matches its own target", () => {
 		);
 	});
 
+	it("should still rewrite a wildcard alias that removes a prefix", () => {
+		assert.strictEqual(
+			create({ "lib/*": "*" }, { modules: "/" }).resolveSync(
+				{},
+				"/",
+				"lib/p/x1",
+			),
+			"/p/x1.js",
+		);
+	});
+
+	it("should keep a trailing backslash of a POSIX path", () => {
+		const { compileAliasOptions } = require("../lib/AliasUtils");
+
+		const [posix, windows] = compileAliasOptions(create({}), [
+			{ name: "/a\\", alias: "/b\\" },
+			{ name: "C:\\a\\", alias: "C:\\b\\" },
+		]).all;
+		assert.strictEqual(posix.name, "/a\\");
+		assert.strictEqual(posix.alias, "/b\\");
+		assert.strictEqual(windows.name, "C:\\a");
+		assert.strictEqual(windows.alias, "C:\\b");
+	});
+
+	it("should apply a file alias to each candidate with enforceExtension", () => {
+		/** @type {string[]} */
+		const messages = [];
+		assert.throws(() =>
+			create({ "/p/src": "/p/lib" }, { enforceExtension: true }).resolveSync(
+				{},
+				"/p",
+				"./src/foo",
+				{ log: (message) => messages.push(message) },
+			),
+		);
+		assert.ok(
+			messages.some((message) =>
+				message.includes("aliased with mapping '/p/src': '/p/lib'"),
+			),
+		);
+	});
+
 	it("should follow a chain of file aliases in linear steps", () => {
 		/** @type {Record<string, string>} */
 		const alias = {};

@@ -15,14 +15,14 @@ declare class TsconfigPathsPlugin {
 	/**
 	 * Paths maps by the parsed tsconfig.json they were built from; a cached
 	 * file system hands back the same object until the file changes.
-	 * @type {WeakMap<JsonObject, { configPath: string, map: TsconfigPathsMap, files: [string, unknown][] }>}
+	 * @type {WeakMap<JsonObject, { configPath: string, map: TsconfigPathsMap, inputs: BuildInputs }>}
 	 */
 	_pathsMapCache: WeakMap<
 		JsonObject,
 		{
 			configPath: string;
 			map: TsconfigPathsMap;
-			files: [string, unknown][];
+			inputs: BuildInputs;
 		}
 	>;
 	/**
@@ -72,11 +72,11 @@ declare class TsconfigPathsPlugin {
 	): void;
 	/**
 	 * Build the TsconfigPathsMap of a tsconfig.json, with its referenced projects.
-	 * Also passes what every other file it read parsed to, for the cache.
+	 * Also passes the other inputs it was built from, for the cache.
 	 * @param {Resolver} resolver the resolver
 	 * @param {string} absTsconfigPath absolute path to tsconfig.json
 	 * @param {JsonObject} parsed the parsed tsconfig.json
-	 * @param {(err: Error | null, result?: TsconfigPathsMap, files?: [string, unknown][]) => void} callback the callback
+	 * @param {(err: Error | null, result?: TsconfigPathsMap, inputs?: BuildInputs) => void} callback the callback
 	 * @returns {void}
 	 */
 	_buildTsconfigPathsMap(
@@ -86,7 +86,7 @@ declare class TsconfigPathsPlugin {
 		callback: (
 			err: Error | null,
 			result?: TsconfigPathsMap,
-			files?: [string, unknown][],
+			inputs?: BuildInputs,
 		) => void,
 	): void;
 	/**
@@ -192,6 +192,7 @@ declare namespace TsconfigPathsPlugin {
 		TsconfigCompilerOptions,
 		TsconfigReference,
 		Tsconfig,
+		BuildInputs,
 	};
 }
 type Resolver = import("./Resolver");
@@ -242,3 +243,18 @@ type Tsconfig = {
 	 */
 	references?: TsconfigReference[] | undefined;
 };
+type BuildInputs = {
+	/**
+	 * what each tsconfig.json read parsed to
+	 */
+	files: Map<string, unknown>;
+	/**
+	 * real path of each reference directory
+	 */
+	realpaths: Map<string, string | typeof READ_FAILED>;
+	/**
+	 * false when an input cannot be checked again
+	 */
+	cacheable: boolean;
+};
+declare const READ_FAILED: unique symbol;
