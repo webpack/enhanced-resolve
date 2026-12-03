@@ -498,6 +498,8 @@ describe("symlink target with a parent segment", () => {
 		});
 		fileSystem.symlinkSync("x/y", "/p/s");
 		fileSystem.symlinkSync("s/../f.js", "/p/l");
+		// memfs 3 (the legacy Node.js jobs) stores link targets as absolute paths
+		if (fileSystem.readlinkSync("/p/l") !== "s/../f.js") return done();
 		const resolver = resolve.ResolverFactory.createResolver({
 			// @ts-expect-error for tests
 			fileSystem,
@@ -515,6 +517,20 @@ describe("symlink target with a parent segment", () => {
 		if (process.platform === "win32") return;
 		const fileSystem = Volume.fromJSON({ "/p/a\\b/.keep": "", "/p/f.js": "" });
 		fileSystem.symlinkSync("a\\b/../f.js", "/p/l");
+		if (fileSystem.readlinkSync("/p/l") !== "a\\b/../f.js") return;
+		const resolver = resolve.ResolverFactory.createResolver({
+			// @ts-expect-error for tests
+			fileSystem,
+			useSyncFileSystemCalls: true,
+		});
+		assert.strictEqual(resolver.resolveSync({}, "/p", "./l"), "/p/f.js");
+	});
+
+	it("should keep a POSIX name that looks like a drive", () => {
+		if (process.platform === "win32") return;
+		const fileSystem = Volume.fromJSON({ "/p/C:/.keep": "", "/p/f.js": "" });
+		fileSystem.symlinkSync("./C:/../f.js", "/p/l");
+		if (fileSystem.readlinkSync("/p/l") !== "./C:/../f.js") return;
 		const resolver = resolve.ResolverFactory.createResolver({
 			// @ts-expect-error for tests
 			fileSystem,
