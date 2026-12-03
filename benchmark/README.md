@@ -50,7 +50,7 @@ directly (wall-clock mode).
 
 ## Layout
 
-```
+```text
 benchmark/
 ├── run.mjs                     # entry point: discovers cases, runs bench
 └── cases/

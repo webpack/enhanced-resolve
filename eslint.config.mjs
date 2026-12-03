@@ -7,11 +7,19 @@ export default defineConfig([
 		extends: [config],
 	},
 	{
+		// `types/` is generated from the `@typedef`s, which re-export each type
+		// from its module; an `@import` would drop them from the public types.
+		rules: {
+			"webpack/prefer-import-tag": "off",
+			"webpack/no-duplicate-import-tag": "off",
+		},
+	},
+	{
 		// `@changesets/get-github-info` is ESM-only and reachable only through its
 		// `exports` map, which `eslint-plugin-import`'s node resolver cannot follow.
 		files: [".changeset/*.mjs"],
 		rules: {
-			"import/no-unresolved": "off",
+			"import-x/no-unresolved": "off",
 		},
 	},
 	{

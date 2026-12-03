@@ -14,7 +14,8 @@ const assert = require("assert");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-// eslint-disable-next-line import/no-unresolved
+// Installed by the browser CI job only
+// eslint-disable-next-line import-x/no-extraneous-dependencies
 const { chromium } = require("playwright");
 const webpack = require("webpack");
 

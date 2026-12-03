@@ -43,7 +43,7 @@ class MemoryStorage {
 	 * @returns {string | null} the stored value, or `null` when not set
 	 */
 	getItem(key) {
-		const item = this._items.get(String(key));
+		const item = this._items.get(key);
 
 		return item === undefined ? null : item;
 	}
@@ -54,7 +54,7 @@ class MemoryStorage {
 	 * @returns {void}
 	 */
 	setItem(key, value) {
-		this._items.set(String(key), String(value));
+		this._items.set(key, value);
 	}
 
 	/**
@@ -62,7 +62,7 @@ class MemoryStorage {
 	 * @returns {void}
 	 */
 	removeItem(key) {
-		this._items.delete(String(key));
+		this._items.delete(key);
 	}
 
 	/** @returns {void} */
