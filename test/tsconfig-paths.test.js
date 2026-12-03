@@ -3152,11 +3152,12 @@ describe("TsconfigPathsPlugin rare paths", () => {
 			resolver.resolveSync({}, "/p/ref", "@/x"),
 			"/p/ref/src/x.ts",
 		);
+		// The mapped source stays, so a stale paths map would still resolve it
 		volume.unlinkSync("/p/ref/tsconfig.json");
-		volume.unlinkSync("/p/ref/src/x.ts");
-		volume.rmdirSync("/p/ref/src");
-		volume.rmdirSync("/p/ref");
-		cachedFs.purge("/p/ref");
-		assert.throws(() => resolver.resolveSync({}, "/p/ref", "@/x"));
+		cachedFs.purge("/p/ref/tsconfig.json");
+		assert.throws(
+			() => resolver.resolveSync({}, "/p/ref", "@/x"),
+			/Can't resolve '@\/x'/,
+		);
 	});
 });
