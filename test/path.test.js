@@ -381,6 +381,22 @@ describe("util/path isSubPath", () => {
 	});
 });
 
+describe("util/path isSubPath with non-ASCII Windows paths", () => {
+	it("compares non-ASCII characters case-insensitively like Node", () => {
+		assert.strictEqual(isSubPath("C:\\\u00C4", "C:\\\u00E4\\b"), true);
+		assert.strictEqual(isInside("C:\\\u00C4", "c:/\u00E4/b"), true);
+	});
+
+	it("tells different non-ASCII characters apart", () => {
+		assert.strictEqual(isSubPath("C:\\\u00C4", "C:\\\u00F6\\b"), false);
+		assert.strictEqual(isInside("C:\\\u00C4", "C:\\\u00F6"), false);
+	});
+
+	it("keeps comparing case-sensitively on posix", () => {
+		assert.strictEqual(isSubPath("/\u00C4", "/\u00E4/b"), false);
+	});
+});
+
 describe("util/path isWindowsPath", () => {
 	it("detects a path rooted at a drive letter", () => {
 		assert.strictEqual(isWindowsPath("C:\\a"), true);

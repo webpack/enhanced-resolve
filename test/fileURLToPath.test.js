@@ -89,6 +89,28 @@ describe("fileURLToPath", () => {
 		);
 	});
 
+	it("throws for a windows root URL without a drive", () => {
+		assert.throws(
+			() => fileURLToPath("file:///", { windows: true }),
+			(err) =>
+				err instanceof TypeError && err.message.includes("must be absolute"),
+		);
+	});
+
+	it("throws for a trailing percent sign in the windows branch", () => {
+		assert.throws(
+			() => fileURLToPath("file:///C:/a%", { windows: true }),
+			(err) => err instanceof URIError,
+		);
+	});
+
+	it("throws for a trailing percent sign in the posix branch", () => {
+		assert.throws(
+			() => fileURLToPath("file:///a%", { windows: false }),
+			(err) => err instanceof URIError,
+		);
+	});
+
 	it("throws for a posix host that is not empty", () => {
 		assert.throws(
 			() => fileURLToPath("file://host/x", { windows: false }),

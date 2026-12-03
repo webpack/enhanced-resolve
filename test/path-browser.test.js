@@ -39,6 +39,7 @@ describe("path-browser shim", () => {
 		"/a/b/c/../../..",
 		"/a/b/c/../../../..",
 		"node_modules/pkg/index.js",
+		"//a",
 	];
 
 	const win32Cases = [
@@ -67,6 +68,8 @@ describe("path-browser shim", () => {
 		"C:\\\\\\foo",
 		"\\\\?\\C:\\foo",
 		"\\\\?\\C:\\foo\\bar",
+		"/",
+		"foo",
 	];
 
 	// DOS device paths and the CVE-2024-36139 colon-segment guard are Node 22+
@@ -86,6 +89,7 @@ describe("path-browser shim", () => {
 		["a/C:", ".\\a\\C:"],
 		["../C:", ".\\..\\C:"],
 		["foo\\bar:baz", "foo\\bar:baz"],
+		["./c:x", ".\\c:x"],
 	];
 
 	describe("posix.normalize", () => {
@@ -152,6 +156,13 @@ describe("path-browser shim", () => {
 			[""],
 			["index"],
 			["a/b/c.test.js", ".js"],
+			["foo.js", "foo.js"],
+			["/a/foo.js", "foo.js"],
+			["/a/b/", "b"],
+			["/a/xb", "ab"],
+			["a/b//", "b"],
+			["aaa", "a"],
+			["/b", "ab"],
 		];
 		for (const [input, suffix] of cases) {
 			it(`matches Node for ${JSON.stringify(input)} / ${JSON.stringify(suffix)}`, () => {
