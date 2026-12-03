@@ -609,6 +609,11 @@ declare class StackEntry {
 	 */
 	root: StackEntry;
 	/**
+	 * Bits of the hook names on the stack up to this entry
+	 * @type {number}
+	 */
+	hookBits: number;
+	/**
 	 * Walk the linked list looking for an entry with the same request shape.
 	 * Set-compatible: callers that used `stack.has(entry)` keep working.
 	 *
