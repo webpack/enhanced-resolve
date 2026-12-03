@@ -2488,6 +2488,33 @@ describe("TsconfigPathsPlugin", () => {
 			}
 		});
 
+		it("should load references with a file system without realpath", (t, done) => {
+			const root = writeFiles({
+				"tsconfig.json": { references: [{ path: "./ref" }] },
+				"ref/tsconfig.json": {
+					compilerOptions: { paths: { "~/*": ["./x/*"] } },
+				},
+				"ref/x/y.ts": "",
+			});
+			const resolver = ResolverFactory.createResolver({
+				fileSystem: {
+					...new CachedInputFileSystem(fs, 4000),
+					realpath: undefined,
+				},
+				extensions: [".ts"],
+				tsconfig: {
+					configFile: path.join(root, "tsconfig.json"),
+					references: "auto",
+				},
+			});
+			const ref = path.join(root, "ref");
+			resolver.resolve({}, ref, "~/y", {}, (err, result) => {
+				if (err) return done(err);
+				assert.strictEqual(result, path.join(ref, "x", "y.ts"));
+				done();
+			});
+		});
+
 		it("should load a project reached through two symlinks once", (t, done) => {
 			const root = writeFiles({
 				"tsconfig.json": {

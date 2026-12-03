@@ -754,6 +754,11 @@ describe("alias that matches its own target", () => {
 			create({ "/r/old/": "/r/old/app/" }).resolveSync({}, "/", "/r/old/foo"),
 			"/r/old/app/foo.js",
 		);
+		// A relative target keeps its trailing slash
+		assert.strictEqual(
+			create({ x: "./r/new/" }).resolveSync({}, "/", "x/foo"),
+			"/r/new/foo.js",
+		);
 	});
 
 	it("should not rewrite a wildcard target again", () => {
