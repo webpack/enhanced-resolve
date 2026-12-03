@@ -287,4 +287,71 @@ describe("extension-alias", () => {
 			"/p/foo.js",
 		);
 	});
+
+	describe("with alias chains behind every alternative", () => {
+		/**
+		 * @param {number} length number of hops
+		 * @param {boolean} cycle whether the last hop leads back to the first
+		 * @param {boolean} sync whether to use sync file system calls
+		 * @returns {{ resolver: import("../lib/Resolver"), steps: () => number }} resolver
+		 */
+		const createChain = (length, cycle, sync) => {
+			// Each hop forks into `.ts`, `.js` and the original request, and all
+			// of them reach the next hop
+			/** @type {Record<string, string>} */
+			const alias = {};
+			for (let i = 0; i < length; i++) {
+				const next = cycle ? (i + 1) % length : i + 1;
+				alias[`/p/x${i}.ts`] = `/p/./x${next}.js`;
+				alias[`/p/x${i}.js`] = `/p/./x${next}.js`;
+			}
+			const chainResolver = ResolverFactory.createResolver({
+				// @ts-expect-error for tests
+				fileSystem: Volume.fromJSON({ "/p/package.json": "{}" }),
+				useSyncFileSystemCalls: sync,
+				alias,
+				extensionAlias: { ".js": [".ts", ".js"] },
+			});
+			let steps = 0;
+			chainResolver.hooks.resolveStep.tap("Count", () => steps++);
+			return { resolver: chainResolver, steps: () => steps };
+		};
+
+		it("should fail a failing chain in linear time", (t, done) => {
+			const { resolver, steps } = createChain(12, false, false);
+			resolver.resolve({}, "/p", "./x0.js", {}, (err) => {
+				assert.ok(err);
+				assert.ok(/Can't resolve/.test(err.message), err.message);
+				assert.ok(steps() < 3000, `took ${steps()} steps`);
+				done();
+			});
+		});
+
+		it("should fail a failing chain in linear time (sync)", () => {
+			const { resolver, steps } = createChain(12, false, true);
+			assert.throws(
+				() => resolver.resolveSync({}, "/p", "./x0.js"),
+				/Can't resolve/,
+			);
+			assert.ok(steps() < 3000, `took ${steps()} steps`);
+		});
+
+		it("should fail a chain past the depth limit in linear time", () => {
+			const { resolver, steps } = createChain(40, false, true);
+			assert.throws(
+				() => resolver.resolveSync({}, "/p", "./x0.js"),
+				/more than 256 steps/,
+			);
+			assert.ok(steps() < 3000, `took ${steps()} steps`);
+		});
+
+		it("should fail a cycle in linear time", () => {
+			const { resolver, steps } = createChain(16, true, true);
+			assert.throws(
+				() => resolver.resolveSync({}, "/p", "./x0.js"),
+				/Recursion in resolving/,
+			);
+			assert.ok(steps() < 3000, `took ${steps()} steps`);
+		});
+	});
 });
