@@ -1,7 +1,6 @@
-declare namespace _exports {
-	export { Resolver, ResolveRequest };
-}
-declare function _exports(resolver: Resolver, request: ResolveRequest): string;
+declare function _exports(
+	resolver: Resolver,
+	request: Resolver.ResolveRequest,
+): string;
 export = _exports;
-type Resolver = import("./Resolver");
-type ResolveRequest = import("./Resolver").ResolveRequest;
+import type Resolver from "./Resolver.js";

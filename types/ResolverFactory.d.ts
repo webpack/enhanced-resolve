@@ -1,16 +1,4 @@
 export function createResolver(options: UserResolveOptions): Resolver;
-export type AliasOptionEntry = import("./AliasPlugin").AliasOption;
-export type ExtensionAliasOption =
-	import("./ExtensionAliasPlugin").ExtensionAliasOption;
-export type PackageMapOptions = import("./PackageMapPlugin").PackageMapOptions;
-export type PackageMapPackages = import("./util/packageMap").PackageMapPackages;
-export type PnpApi = import("./PnpPlugin").PnpApiImpl;
-export type EnsuredHooks = import("./Resolver").EnsuredHooks;
-export type FileSystem = import("./Resolver").FileSystem;
-export type KnownHooks = import("./Resolver").KnownHooks;
-export type ResolveRequest = import("./Resolver").ResolveRequest;
-export type SyncFileSystem = import("./Resolver").SyncFileSystem;
-export type Cache = import("./UnsafeCachePlugin").Cache;
 export type AliasOptionNewRequest = string | string[] | false;
 export type AliasOptions = {
 	[k: string]: AliasOptionNewRequest;
@@ -101,7 +89,8 @@ export type UserResolveOptions = {
 	/**
 	 * A function which decides whether a request should be cached or not. An object is passed with at least `path` and `request` properties.
 	 */
-	cachePredicate?: ((predicate: ResolveRequest) => boolean) | undefined;
+	cachePredicate?:
+		((predicate: Resolver.ResolveRequest) => boolean) | undefined;
 	/**
 	 * Whether or not the unsafeCache should include request context as part of the cache key.
 	 */
@@ -133,11 +122,11 @@ export type UserResolveOptions = {
 	/**
 	 * The file system which should be used
 	 */
-	fileSystem: FileSystem;
+	fileSystem: Resolver.FileSystem;
 	/**
 	 * Use this cache object to unsafely cache the successful requests
 	 */
-	unsafeCache?: (Cache | boolean) | undefined;
+	unsafeCache?: (UnsafeCachePlugin.Cache | boolean) | undefined;
 	/**
 	 * Resolve symlinks to their symlinked location
 	 */
@@ -178,7 +167,7 @@ export type UserResolveOptions = {
 	/**
 	 * A PnP API that should be used - null is "never", undefined is "auto"
 	 */
-	pnpApi?: (PnpApi | null) | undefined;
+	pnpApi?: (PnpPlugin.PnpApiImpl | null) | undefined;
 	/**
 	 * A list of root paths, each an absolute path or a `file:` URL
 	 */
@@ -216,11 +205,11 @@ export type ResolveOptions = {
 	/**
 	 * alias
 	 */
-	alias: AliasOptionEntry[];
+	alias: AliasPlugin.AliasOption[];
 	/**
 	 * fallback
 	 */
-	fallback: AliasOptionEntry[];
+	fallback: AliasPlugin.AliasOption[];
 	/**
 	 * alias fields
 	 */
@@ -228,7 +217,7 @@ export type ResolveOptions = {
 	/**
 	 * extension alias
 	 */
-	extensionAlias: ExtensionAliasOption[];
+	extensionAlias: ExtensionAliasPlugin.ExtensionAliasOption[];
 	/**
 	 * apply extension alias to exports field targets
 	 */
@@ -236,7 +225,7 @@ export type ResolveOptions = {
 	/**
 	 * cache predicate
 	 */
-	cachePredicate: (predicate: ResolveRequest) => boolean;
+	cachePredicate: (predicate: Resolver.ResolveRequest) => boolean;
 	/**
 	 * cache with context
 	 */
@@ -268,11 +257,11 @@ export type ResolveOptions = {
 	/**
 	 * fileSystem
 	 */
-	fileSystem: FileSystem;
+	fileSystem: Resolver.FileSystem;
 	/**
 	 * unsafe cache
 	 */
-	unsafeCache: Cache | false;
+	unsafeCache: UnsafeCachePlugin.Cache | false;
 	/**
 	 * symlinks
 	 */
@@ -303,11 +292,11 @@ export type ResolveOptions = {
 	/**
 	 * package map
 	 */
-	packageMap: PackageMapOptions | null;
+	packageMap: PackageMapPlugin.PackageMapOptions | null;
 	/**
 	 * pnp API
 	 */
-	pnpApi: PnpApi | null;
+	pnpApi: PnpPlugin.PnpApiImpl | null;
 	/**
 	 * roots
 	 */
@@ -338,3 +327,9 @@ export type ResolveOptions = {
 	tsconfig: string | boolean | TsconfigOptions;
 };
 import Resolver = require("./Resolver");
+import type { PackageMapPackages } from "./util/packageMap.js";
+import UnsafeCachePlugin = require("./UnsafeCachePlugin");
+import PnpPlugin = require("./PnpPlugin");
+import AliasPlugin = require("./AliasPlugin");
+import ExtensionAliasPlugin = require("./ExtensionAliasPlugin");
+import PackageMapPlugin = require("./PackageMapPlugin");

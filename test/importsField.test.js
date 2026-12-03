@@ -9,7 +9,7 @@ const ResolverFactory = require("../lib/ResolverFactory");
 const { processImportsField } = require("../lib/util/entrypoints");
 const { describe, it } = require("./_runner");
 
-/** @typedef {import("../lib/util/entrypoints").ImportsField} ImportsField */
+/** @import { ImportsField } from "../lib/util/entrypoints.js" */
 
 const fixture = path.resolve(__dirname, "fixtures", "imports-field");
 const fixture1 = path.resolve(__dirname, "fixtures", "imports-field-different");

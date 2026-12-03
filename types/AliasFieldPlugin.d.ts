@@ -6,18 +6,18 @@ declare class AliasFieldPlugin {
 	 * @param {string | ResolveStepHook} target target
 	 */
 	constructor(
-		source: string | ResolveStepHook,
+		source: string | Resolver.ResolveStepHook,
 		field: string | string[],
-		target: string | ResolveStepHook,
+		target: string | Resolver.ResolveStepHook,
 	);
-	source: string | import("./Resolver").ResolveStepHook;
+	source: string | Resolver.ResolveStepHook;
 	field: string | string[];
-	target: string | import("./Resolver").ResolveStepHook;
+	target: string | Resolver.ResolveStepHook;
 	/** @type {WeakMap<import("./Resolver").JsonObject, { [k: string]: JsonPrimitive } | typeof NO_FIELD_OBJECT>} */
 	_fieldDataCache: WeakMap<
 		import("./Resolver").JsonObject,
 		| {
-				[k: string]: JsonPrimitive;
+				[k: string]: Resolver.JsonPrimitive;
 		  }
 		| typeof NO_FIELD_OBJECT
 	>;
@@ -27,15 +27,6 @@ declare class AliasFieldPlugin {
 	 */
 	apply(resolver: Resolver): void;
 }
-declare namespace AliasFieldPlugin {
-	export { Resolver, JsonPrimitive, ResolveRequest, ResolveStepHook };
-}
-/** @typedef {import("./Resolver")} Resolver */
-/** @typedef {import("./Resolver").JsonPrimitive} JsonPrimitive */
-/** @typedef {import("./Resolver").ResolveRequest} ResolveRequest */
-/** @typedef {import("./Resolver").ResolveStepHook} ResolveStepHook */
+import type Resolver from "./Resolver.js";
+/** @import Resolver, { JsonPrimitive, ResolveRequest, ResolveStepHook } from "./Resolver.js" */
 declare const NO_FIELD_OBJECT: unique symbol;
-type Resolver = import("./Resolver");
-type JsonPrimitive = import("./Resolver").JsonPrimitive;
-type ResolveRequest = import("./Resolver").ResolveRequest;
-type ResolveStepHook = import("./Resolver").ResolveStepHook;

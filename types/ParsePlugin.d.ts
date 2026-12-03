@@ -6,22 +6,17 @@ declare class ParsePlugin {
 	 * @param {string | ResolveStepHook} target target
 	 */
 	constructor(
-		source: string | ResolveStepHook,
-		requestOptions: Partial<ResolveRequest>,
-		target: string | ResolveStepHook,
+		source: string | Resolver.ResolveStepHook,
+		requestOptions: Partial<Resolver.ResolveRequest>,
+		target: string | Resolver.ResolveStepHook,
 	);
-	source: string | import("./Resolver").ResolveStepHook;
-	requestOptions: Partial<import("./Resolver").ResolveRequest>;
-	target: string | import("./Resolver").ResolveStepHook;
+	source: string | Resolver.ResolveStepHook;
+	requestOptions: Partial<Resolver.ResolveRequest>;
+	target: string | Resolver.ResolveStepHook;
 	/**
 	 * @param {Resolver} resolver the resolver
 	 * @returns {void}
 	 */
 	apply(resolver: Resolver): void;
 }
-declare namespace ParsePlugin {
-	export { Resolver, ResolveRequest, ResolveStepHook };
-}
-type Resolver = import("./Resolver");
-type ResolveRequest = import("./Resolver").ResolveRequest;
-type ResolveStepHook = import("./Resolver").ResolveStepHook;
+import type Resolver from "./Resolver.js";

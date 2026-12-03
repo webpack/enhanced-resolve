@@ -1,13 +1,8 @@
-export type Resolver = import("./Resolver");
-export type JsonObject = import("./Resolver").JsonObject;
-export type JsonValue = import("./Resolver").JsonValue;
-export type ResolveContext = import("./Resolver").ResolveContext;
-export type ResolveRequest = import("./Resolver").ResolveRequest;
 export type DescriptionFileInfo = {
 	/**
 	 * content
 	 */
-	content?: JsonObject | undefined;
+	content?: Resolver.JsonObject | undefined;
 	/**
 	 * path
 	 */
@@ -33,7 +28,7 @@ export type Result = {
 	/**
 	 * content of description file
 	 */
-	content: JsonObject;
+	content: Resolver.JsonObject;
 };
 /**
  * Walk up one directory. Called once per package-root candidate and once per
@@ -62,9 +57,9 @@ export function cdUp(directory: string): string | null;
  * @returns {JsonValue | undefined} field data
  */
 export function getField(
-	content: JsonObject,
+	content: Resolver.JsonObject,
 	field: string | string[],
-): JsonValue | undefined;
+): Resolver.JsonValue | undefined;
 /**
  * @param {Resolver} resolver resolver
  * @param {string} directory directory
@@ -78,6 +73,7 @@ export function loadDescriptionFile(
 	directory: string,
 	filenames: string[],
 	oldInfo: DescriptionFileInfo | undefined,
-	resolveContext: ResolveContext,
+	resolveContext: Resolver.ResolveContext,
 	callback: ErrorFirstCallback,
 ): void;
+import type Resolver from "./Resolver.js";

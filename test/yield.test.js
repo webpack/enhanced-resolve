@@ -9,9 +9,8 @@ const { ResolverFactory } = require("../");
 const CachedInputFileSystem = require("../lib/CachedInputFileSystem");
 const { describe, it } = require("./_runner");
 
-/** @typedef {import("../lib/Resolver").ResolveRequest} ResolveRequest */
-/** @typedef {import("../lib/Resolver").ResolveContext} ResolveContext */
-/** @typedef {import("../").UnsafeCache} Cache */
+/** @import { ResolveRequest, ResolveContext } from "../lib/Resolver.js" */
+/** @import { UnsafeCache as Cache } from "../" */
 /** @typedef {ResolveContext & Required<Pick<ResolveContext, "yield" | "fileDependencies" | "contextDependencies" | "missingDependencies">>} StrictResolveContext */
 
 const nodeFileSystem = new CachedInputFileSystem(fs, 4000);

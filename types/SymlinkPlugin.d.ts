@@ -5,20 +5,15 @@ declare class SymlinkPlugin {
 	 * @param {string | ResolveStepHook} target target
 	 */
 	constructor(
-		source: string | ResolveStepHook,
-		target: string | ResolveStepHook,
+		source: string | Resolver.ResolveStepHook,
+		target: string | Resolver.ResolveStepHook,
 	);
-	source: string | import("./Resolver").ResolveStepHook;
-	target: string | import("./Resolver").ResolveStepHook;
+	source: string | Resolver.ResolveStepHook;
+	target: string | Resolver.ResolveStepHook;
 	/**
 	 * @param {Resolver} resolver the resolver
 	 * @returns {void}
 	 */
 	apply(resolver: Resolver): void;
 }
-declare namespace SymlinkPlugin {
-	export { Resolver, ResolveRequest, ResolveStepHook };
-}
-type Resolver = import("./Resolver");
-type ResolveRequest = import("./Resolver").ResolveRequest;
-type ResolveStepHook = import("./Resolver").ResolveStepHook;
+import type Resolver from "./Resolver.js";

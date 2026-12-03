@@ -8,26 +8,21 @@ declare class ConditionalPlugin {
 	 * @param {string | ResolveStepHook} target target
 	 */
 	constructor(
-		source: string | ResolveStepHook,
-		test: Partial<ResolveRequest>,
+		source: string | Resolver.ResolveStepHook,
+		test: Partial<Resolver.ResolveRequest>,
 		message: string | null,
 		allowAlternatives: boolean,
-		target: string | ResolveStepHook,
+		target: string | Resolver.ResolveStepHook,
 	);
-	source: string | import("./Resolver").ResolveStepHook;
-	test: Partial<import("./Resolver").ResolveRequest>;
+	source: string | Resolver.ResolveStepHook;
+	test: Partial<Resolver.ResolveRequest>;
 	message: string | null;
 	allowAlternatives: boolean;
-	target: string | import("./Resolver").ResolveStepHook;
+	target: string | Resolver.ResolveStepHook;
 	/**
 	 * @param {Resolver} resolver the resolver
 	 * @returns {void}
 	 */
 	apply(resolver: Resolver): void;
 }
-declare namespace ConditionalPlugin {
-	export { Resolver, ResolveRequest, ResolveStepHook };
-}
-type Resolver = import("./Resolver");
-type ResolveRequest = import("./Resolver").ResolveRequest;
-type ResolveStepHook = import("./Resolver").ResolveStepHook;
+import type Resolver from "./Resolver.js";

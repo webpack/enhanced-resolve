@@ -7,15 +7,15 @@ declare class PnpPlugin {
 	 * @param {string | ResolveStepHook} alternateTarget alternateTarget
 	 */
 	constructor(
-		source: string | ResolveStepHook,
+		source: string | Resolver.ResolveStepHook,
 		pnpApi: PnpApiImpl,
-		target: string | ResolveStepHook,
-		alternateTarget: string | ResolveStepHook,
+		target: string | Resolver.ResolveStepHook,
+		alternateTarget: string | Resolver.ResolveStepHook,
 	);
-	source: string | import("./Resolver").ResolveStepHook;
+	source: string | Resolver.ResolveStepHook;
 	pnpApi: PnpApiImpl;
-	target: string | import("./Resolver").ResolveStepHook;
-	alternateTarget: string | import("./Resolver").ResolveStepHook;
+	target: string | Resolver.ResolveStepHook;
+	alternateTarget: string | Resolver.ResolveStepHook;
 	/**
 	 * @param {Resolver} resolver the resolver
 	 * @returns {void}
@@ -23,11 +23,9 @@ declare class PnpPlugin {
 	apply(resolver: Resolver): void;
 }
 declare namespace PnpPlugin {
-	export { Resolver, ResolveStepHook, ResolveRequest, PnpApiImpl };
+	export { PnpApiImpl };
 }
-type Resolver = import("./Resolver");
-type ResolveStepHook = import("./Resolver").ResolveStepHook;
-type ResolveRequest = import("./Resolver").ResolveRequest;
+import type Resolver from "./Resolver.js";
 type PnpApiImpl = {
 	/**
 	 * resolve to unqualified
