@@ -958,6 +958,45 @@ describe("cachedInputFileSystem when the file system throws synchronously", () =
 	}
 });
 
+describe("cachedInputFileSystem when a callback restarts the operation and throws", () => {
+	for (const duration of [0, 4000]) {
+		it(`keeps the new operation pending (duration ${duration})`, (t, done) => {
+			let calls = 0;
+			/** @type {(() => void) | undefined} */
+			let complete;
+			const fs = new CachedInputFileSystem(
+				asFileSystem({
+					/**
+					 * @param {string} file path
+					 * @param {(err: Error | null, result?: unknown) => void} callback callback
+					 */
+					stat(file, callback) {
+						if (++calls === 1) callback(null, { file });
+						else complete = () => callback(null, { file });
+					},
+				}),
+				duration,
+			);
+			let results = 0;
+			const onResult = () => {
+				if (++results === 2) done();
+			};
+			assert.throws(
+				() =>
+					fs.stat("/a", () => {
+						fs.purge("/a");
+						fs.stat("/a", onResult);
+						throw new Error("callback failed");
+					}),
+				/callback failed/,
+			);
+			fs.stat("/a", onResult);
+			assert.strictEqual(calls, 2);
+			/** @type {() => void} */ (complete)();
+		});
+	}
+});
+
 describe("cachedInputFileSystem with a throwing callback", () => {
 	it("does not call it again when the async operation completes", (t, done) => {
 		/** @type {(() => void) | undefined} */
