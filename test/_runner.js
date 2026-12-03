@@ -1,3 +1,4 @@
+// eslint-disable-next-line jsdoc/ts-ban-ts-comment -- see below
 // @ts-nocheck
 // (This bridge is intentionally untyped: it branches on the runtime
 // (jest vs node:test) and patches `assert` at module load. The assertion
@@ -83,7 +84,7 @@ const bridge = (source) => ({
 //     which jest attaches to `global`. This is the legacy-Node and Deno path.
 //   - Otherwise: the Node.js built-in `node:test`.
 if (typeof Bun !== "undefined") {
-	// eslint-disable-next-line import/no-unresolved
+	// eslint-disable-next-line import-x/no-unresolved
 	module.exports = bridge(require("bun:test"));
 } else if (typeof jest === "undefined") {
 	module.exports = require("node:test");

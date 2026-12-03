@@ -11,7 +11,16 @@ export default defineConfig([
 		// `exports` map, which `eslint-plugin-import`'s node resolver cannot follow.
 		files: [".changeset/*.mjs"],
 		rules: {
-			"import/no-unresolved": "off",
+			"import-x/no-unresolved": "off",
+		},
+	},
+	{
+		// `playwright` is installed by the browser CI job only, so it may be
+		// missing (unresolved) or present without a package.json entry.
+		files: ["test/smoke/browser-playwright.cjs"],
+		rules: {
+			"import-x/no-extraneous-dependencies": "off",
+			"import-x/no-unresolved": "off",
 		},
 	},
 	{

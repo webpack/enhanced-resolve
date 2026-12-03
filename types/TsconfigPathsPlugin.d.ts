@@ -18,10 +18,10 @@ declare class TsconfigPathsPlugin {
 	 * @type {WeakMap<JsonObject, { configPath: string, map: TsconfigPathsMap, inputs: BuildInputs }>}
 	 */
 	_pathsMapCache: WeakMap<
-		JsonObject,
+		Resolver.JsonObject,
 		{
 			configPath: string;
-			map: TsconfigPathsMap;
+			map: Resolver.TsconfigPathsMap;
 			inputs: BuildInputs;
 		}
 	>;
@@ -40,9 +40,12 @@ declare class TsconfigPathsPlugin {
 	 */
 	_getTsconfigPathsMap(
 		resolver: Resolver,
-		request: ResolveRequest,
-		resolveContext: ResolveContext,
-		callback: (err: Error | null, result?: TsconfigPathsMap | null) => void,
+		request: Resolver.ResolveRequest,
+		resolveContext: Resolver.ResolveContext,
+		callback: (
+			err: Error | null,
+			result?: Resolver.TsconfigPathsMap | null,
+		) => void,
 	): void;
 	/**
 	 * Walk up from startDir to the filesystem root looking for tsconfig.json.
@@ -55,7 +58,10 @@ declare class TsconfigPathsPlugin {
 	_findTsconfigUpward(
 		resolver: Resolver,
 		startDir: string,
-		callback: (err: Error | null, result?: TsconfigPathsMap | null) => void,
+		callback: (
+			err: Error | null,
+			result?: Resolver.TsconfigPathsMap | null,
+		) => void,
 	): void;
 	/**
 	 * Load tsconfig.json and build complete TsconfigPathsMap
@@ -68,7 +74,7 @@ declare class TsconfigPathsPlugin {
 	_loadTsconfigPathsMap(
 		resolver: Resolver,
 		absTsconfigPath: string,
-		callback: (err: Error | null, result?: TsconfigPathsMap) => void,
+		callback: (err: Error | null, result?: Resolver.TsconfigPathsMap) => void,
 	): void;
 	/**
 	 * Build the TsconfigPathsMap of a tsconfig.json, with its referenced projects.
@@ -82,10 +88,10 @@ declare class TsconfigPathsPlugin {
 	_buildTsconfigPathsMap(
 		resolver: Resolver,
 		absTsconfigPath: string,
-		parsed: JsonObject,
+		parsed: Resolver.JsonObject,
 		callback: (
 			err: Error | null,
-			result?: TsconfigPathsMap,
+			result?: Resolver.TsconfigPathsMap,
 			inputs?: BuildInputs,
 		) => void,
 	): void;
@@ -98,8 +104,8 @@ declare class TsconfigPathsPlugin {
 	 */
 	_selectPathsDataForContext(
 		requestPath: string | false,
-		tsconfigPathsMap: TsconfigPathsMap,
-	): TsconfigPathsData | null;
+		tsconfigPathsMap: Resolver.TsconfigPathsMap,
+	): Resolver.TsconfigPathsData | null;
 	/**
 	 * Load tsconfig from extends path
 	 * @param {Resolver} resolver the resolver
@@ -137,7 +143,7 @@ declare class TsconfigPathsPlugin {
 		references: TsconfigReference[],
 		fileDependencies: Set<string>,
 		referenceMatchMap: {
-			[baseUrl: string]: TsconfigPathsData;
+			[baseUrl: string]: Resolver.TsconfigPathsData;
 		},
 		callback: (err: Error | null) => void,
 		visitedRefPaths?: Set<string> | undefined,
@@ -171,40 +177,17 @@ declare class TsconfigPathsPlugin {
 	_expandTsconfig(
 		resolver: Resolver,
 		configFilePath: string,
-		parsed: JsonObject,
+		parsed: Resolver.JsonObject,
 		fileDependencies: Set<string>,
 		visited: Set<string>,
 		callback: (err: Error | null, result?: Tsconfig) => void,
 	): void;
 }
 declare namespace TsconfigPathsPlugin {
-	export {
-		Resolver,
-		ResolveStepHook,
-		JsonObject,
-		AliasOption,
-		ResolveRequest,
-		ResolveContext,
-		FileSystem,
-		TsconfigPathsData,
-		TsconfigPathsMap,
-		TsconfigOptions,
-		TsconfigCompilerOptions,
-		TsconfigReference,
-		Tsconfig,
-		BuildInputs,
-	};
+	export { TsconfigCompilerOptions, TsconfigReference, Tsconfig, BuildInputs };
 }
-type Resolver = import("./Resolver");
-type ResolveStepHook = import("./Resolver").ResolveStepHook;
-type JsonObject = import("./Resolver").JsonObject;
-type AliasOption = import("./AliasUtils").AliasOption;
-type ResolveRequest = import("./Resolver").ResolveRequest;
-type ResolveContext = import("./Resolver").ResolveContext;
-type FileSystem = import("./Resolver").FileSystem;
-type TsconfigPathsData = import("./Resolver").TsconfigPathsData;
-type TsconfigPathsMap = import("./Resolver").TsconfigPathsMap;
-type TsconfigOptions = import("./ResolverFactory").TsconfigOptions;
+import type Resolver from "./Resolver.js";
+import type { TsconfigOptions } from "./ResolverFactory.js";
 type TsconfigCompilerOptions = {
 	/**
 	 * Base URL for resolving paths

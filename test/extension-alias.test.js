@@ -9,8 +9,6 @@ const CachedInputFileSystem = require("../lib/CachedInputFileSystem");
 const ResolverFactory = require("../lib/ResolverFactory");
 const { describe, it } = require("./_runner");
 
-/** @typedef {import("../lib/util/entrypoints").ImportsField} ImportsField */
-
 describe("extension-alias", () => {
 	const fixture = path.resolve(__dirname, "fixtures", "extension-alias");
 	const nodeFileSystem = new CachedInputFileSystem(fs, 4000);

@@ -208,15 +208,10 @@ declare namespace Resolver {
 		ResolveStepHook,
 		KnownHooks,
 		EnsuredHooks,
-		AliasOption,
-		CachedJoin,
-		CachedDirname,
-		CachedBasename,
 		JoinCacheEntry,
 		DirnameCacheEntry,
 		BasenameCacheEntry,
 		PathCacheFunctions,
-		ResolveOptions,
 		KnownContext,
 		Context,
 		ErrorWithDetail,
@@ -270,7 +265,8 @@ declare namespace Resolver {
 		ResolveContextYield,
 	};
 }
-/** @typedef {import("./ResolverFactory").ResolveOptions} ResolveOptions */
+import type { ResolveOptions } from "./ResolverFactory.js";
+/** @import { ResolveOptions } from "./ResolverFactory.js" */
 /**
  * @typedef {object} KnownContext
  * @property {string[]=} environments environments
@@ -691,10 +687,6 @@ type KnownHooks = {
 type EnsuredHooks = {
 	[key: string]: ResolveStepHook;
 };
-type AliasOption = import("./AliasUtils").AliasOption;
-type CachedJoin = import("./util/path").CachedJoin;
-type CachedDirname = import("./util/path").CachedDirname;
-type CachedBasename = import("./util/path").CachedBasename;
 type JoinCacheEntry = {
 	/**
 	 * cached join function
@@ -739,7 +731,6 @@ type PathCacheFunctions = {
 	 */
 	basename: BasenameCacheEntry;
 };
-type ResolveOptions = import("./ResolverFactory").ResolveOptions;
 type KnownContext = {
 	/**
 	 * environments
@@ -1544,3 +1535,6 @@ type ResolveContextYield = (request: ResolveRequest) => void;
 import { AsyncSeriesBailHook } from "tapable";
 import { SyncHook } from "tapable";
 import { AsyncSeriesHook } from "tapable";
+import type { CachedJoin } from "./util/path.js";
+import type { CachedDirname } from "./util/path.js";
+import type { CachedBasename } from "./util/path.js";

@@ -6,15 +6,15 @@ declare class MainFieldPlugin {
 	 * @param {string | ResolveStepHook} target target
 	 */
 	constructor(
-		source: string | ResolveStepHook,
+		source: string | Resolver.ResolveStepHook,
 		options: MainFieldOptions,
-		target: string | ResolveStepHook,
+		target: string | Resolver.ResolveStepHook,
 	);
-	source: string | import("./Resolver").ResolveStepHook;
+	source: string | Resolver.ResolveStepHook;
 	options: MainFieldOptions;
-	target: string | import("./Resolver").ResolveStepHook;
+	target: string | Resolver.ResolveStepHook;
 	/** @type {WeakMap<JsonObject, string | typeof NO_MAIN>} */
-	_mainModuleCache: WeakMap<JsonObject, string | typeof NO_MAIN>;
+	_mainModuleCache: WeakMap<Resolver.JsonObject, string | typeof NO_MAIN>;
 	/**
 	 * @param {Resolver} resolver the resolver
 	 * @returns {void}
@@ -22,19 +22,10 @@ declare class MainFieldPlugin {
 	apply(resolver: Resolver): void;
 }
 declare namespace MainFieldPlugin {
-	export {
-		Resolver,
-		JsonObject,
-		ResolveRequest,
-		ResolveStepHook,
-		MainFieldOptions,
-	};
+	export { MainFieldOptions };
 }
+import type Resolver from "./Resolver.js";
 declare const NO_MAIN: unique symbol;
-type Resolver = import("./Resolver");
-type JsonObject = import("./Resolver").JsonObject;
-type ResolveRequest = import("./Resolver").ResolveRequest;
-type ResolveStepHook = import("./Resolver").ResolveStepHook;
 type MainFieldOptions = {
 	name: string | string[];
 	forceRelative: boolean;

@@ -1,5 +1,5 @@
 export = getPaths;
-/** @typedef {import("./Resolver").FileSystem} FileSystem */
+/** @import { FileSystem } from "./Resolver.js" */
 /** @typedef {{ paths: string[], segments: string[] }} GetPathsResult */
 /**
  * Walk `path` from tip to root, returning every ancestor directory (plus the
@@ -13,7 +13,7 @@ export = getPaths;
  */
 declare function getPaths(path: string): GetPathsResult;
 declare namespace getPaths {
-	export { getPathsCached, FileSystem, GetPathsResult };
+	export { getPathsCached, GetPathsResult };
 }
 /**
  * Memoized `getPaths`. The returned object is shared across callers — do
@@ -27,8 +27,8 @@ declare function getPathsCached(
 	fileSystem: FileSystem,
 	path: string,
 ): GetPathsResult;
-type FileSystem = import("./Resolver").FileSystem;
 type GetPathsResult = {
 	paths: string[];
 	segments: string[];
 };
+import type { FileSystem } from "./Resolver.js";

@@ -31,8 +31,17 @@ declare const _exports: ResolveFunctionAsync & {
 	};
 	readonly ResolverFactory: typeof import("./ResolverFactory");
 	readonly CachedInputFileSystem: typeof import("./CachedInputFileSystem");
-	readonly CloneBasenamePlugin: typeof import("./CloneBasenamePlugin");
-	readonly LogInfoPlugin: typeof import("./LogInfoPlugin");
+	readonly CloneBasenamePlugin: {
+		new (
+			source: string | import("./Resolver").ResolveStepHook,
+			target: string | import("./Resolver").ResolveStepHook,
+		): import("./CloneBasenamePlugin");
+	};
+	readonly LogInfoPlugin: {
+		new (
+			source: string | import("./Resolver").ResolveStepHook,
+		): import("./LogInfoPlugin");
+	};
 	readonly TsconfigPathsPlugin: typeof import("./TsconfigPathsPlugin");
 	readonly forEachBail: <T, Z>(
 		array: T[],

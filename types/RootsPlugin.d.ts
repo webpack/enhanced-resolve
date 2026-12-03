@@ -1,7 +1,5 @@
 export = RootsPlugin;
-/** @typedef {import("./Resolver")} Resolver */
-/** @typedef {import("./Resolver").ResolveRequest} ResolveRequest */
-/** @typedef {import("./Resolver").ResolveStepHook} ResolveStepHook */
+/** @import Resolver, { ResolveRequest, ResolveStepHook } from "./Resolver.js" */
 declare class RootsPlugin {
 	/**
 	 * @param {string | ResolveStepHook} source source hook
@@ -9,22 +7,17 @@ declare class RootsPlugin {
 	 * @param {string | ResolveStepHook} target target hook
 	 */
 	constructor(
-		source: string | ResolveStepHook,
+		source: string | Resolver.ResolveStepHook,
 		roots: Set<string>,
-		target: string | ResolveStepHook,
+		target: string | Resolver.ResolveStepHook,
 	);
 	roots: string[];
-	source: string | import("./Resolver").ResolveStepHook;
-	target: string | import("./Resolver").ResolveStepHook;
+	source: string | Resolver.ResolveStepHook;
+	target: string | Resolver.ResolveStepHook;
 	/**
 	 * @param {Resolver} resolver the resolver
 	 * @returns {void}
 	 */
 	apply(resolver: Resolver): void;
 }
-declare namespace RootsPlugin {
-	export { Resolver, ResolveRequest, ResolveStepHook };
-}
-type Resolver = import("./Resolver");
-type ResolveRequest = import("./Resolver").ResolveRequest;
-type ResolveStepHook = import("./Resolver").ResolveStepHook;
+import type Resolver from "./Resolver.js";

@@ -62,21 +62,21 @@
     "tapable": "^2.3.3"
   },
   "devDependencies": {
-    "@changesets/cli": "^3.0.2",
+    "@changesets/cli": "^3.1.0",
     "@changesets/get-github-info": "^1.0.1",
-    "@codspeed/core": "^6.1.0",
-    "@types/graceful-fs": "^4.1.6",
-    "@types/node": "^24.10.4",
-    "cspell": "^10.0.0",
-    "eslint": "^9.39.2",
-    "eslint-config-webpack": "^4.9.5",
+    "@codspeed/core": "^6.1.1",
+    "@types/graceful-fs": "^4.1.9",
+    "@types/node": "^26.6.11",
+    "cspell": "^10.7.0",
+    "eslint": "^10.16.0",
+    "eslint-config-webpack": "^5.1.1",
     "husky": "^9.1.7",
-    "lint-staged": "^17.0.4",
-    "memfs": "^4.56.11",
-    "prettier": "^3.7.4",
-    "tinybench": "^6.0.0",
-    "typescript": "^6.0.2",
-    "webpack": "^5.107.2"
+    "lint-staged": "^17.6.3",
+    "memfs": "^4.80.1",
+    "prettier": "^3.10.1",
+    "tinybench": "^6.2.5",
+    "typescript": "^6.0.3",
+    "webpack": "^5.113.0"
   },
   "engines": {
     "node": ">=10.13.0"

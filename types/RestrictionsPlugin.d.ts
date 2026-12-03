@@ -5,10 +5,10 @@ declare class RestrictionsPlugin {
 	 * @param {Set<string | RegExp>} restrictions restrictions
 	 */
 	constructor(
-		source: string | ResolveStepHook,
+		source: string | Resolver.ResolveStepHook,
 		restrictions: Set<string | RegExp>,
 	);
-	source: string | import("./Resolver").ResolveStepHook;
+	source: string | Resolver.ResolveStepHook;
 	restrictions: Set<string | RegExp>;
 	/** @type {Restriction[]} */
 	_restrictions: Restriction[];
@@ -19,16 +19,9 @@ declare class RestrictionsPlugin {
 	apply(resolver: Resolver): void;
 }
 declare namespace RestrictionsPlugin {
-	export {
-		Resolver,
-		ResolveStepHook,
-		PathRestriction,
-		RegExpRestriction,
-		Restriction,
-	};
+	export { PathRestriction, RegExpRestriction, Restriction };
 }
-type Resolver = import("./Resolver");
-type ResolveStepHook = import("./Resolver").ResolveStepHook;
+import type Resolver from "./Resolver.js";
 type PathRestriction = {
 	/**
 	 * type of the restriction

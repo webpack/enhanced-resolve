@@ -10,41 +10,32 @@ declare class SyncAsyncFileSystemDecorator {
 	 * @constructor
 	 */
 	constructor(fs: SyncFileSystem);
-	fs: import("./Resolver").SyncFileSystem;
-	lstat: import("./Resolver").LStat | undefined;
-	lstatSync: import("./Resolver").LStatSync | undefined;
-	stat: import("./Resolver").Stat;
-	statSync: import("./Resolver").StatSync;
-	readdir: import("./Resolver").Readdir;
-	readdirSync: import("./Resolver").ReaddirSync;
-	readFile: import("./Resolver").ReadFile;
-	readFileSync: import("./Resolver").ReadFileSync;
-	readlink: import("./Resolver").Readlink;
-	readlinkSync: import("./Resolver").ReadlinkSync;
-	readJson: import("./Resolver").ReadJson | undefined;
-	readJsonSync: import("./Resolver").ReadJsonSync | undefined;
-	realpath: import("./Resolver").RealPath | undefined;
-	realpathSync: import("./Resolver").RealPathSync | undefined;
+	fs: SyncFileSystem;
+	lstat: import("./Resolver.js").LStat | undefined;
+	lstatSync: import("./Resolver.js").LStatSync | undefined;
+	stat: import("./Resolver.js").Stat;
+	statSync: import("./Resolver.js").StatSync;
+	readdir: import("./Resolver.js").Readdir;
+	readdirSync: import("./Resolver.js").ReaddirSync;
+	readFile: import("./Resolver.js").ReadFile;
+	readFileSync: import("./Resolver.js").ReadFileSync;
+	readlink: import("./Resolver.js").Readlink;
+	readlinkSync: import("./Resolver.js").ReadlinkSync;
+	readJson: import("./Resolver.js").ReadJson | undefined;
+	readJsonSync: import("./Resolver.js").ReadJsonSync | undefined;
+	realpath: import("./Resolver.js").RealPath | undefined;
+	realpathSync: import("./Resolver.js").RealPathSync | undefined;
 }
 declare namespace SyncAsyncFileSystemDecorator {
 	export {
-		FileSystem,
-		StringCallback,
-		SyncFileSystem,
 		SyncOrAsyncFunction,
 		ResultOfSyncOrAsyncFunction,
-		ObjectEncodingOptions,
-		PathOrFileDescriptor,
 		ReadFileSyncOptions,
 	};
 }
-type FileSystem = import("./Resolver").FileSystem;
-type StringCallback = import("./Resolver").StringCallback;
-type SyncFileSystem = import("./Resolver").SyncFileSystem;
+import type { SyncFileSystem } from "./Resolver.js";
 type SyncOrAsyncFunction = Function;
 type ResultOfSyncOrAsyncFunction = any;
-type ObjectEncodingOptions = import("./Resolver").ObjectEncodingOptions;
-type PathOrFileDescriptor = import("./Resolver").PathOrFileDescriptor;
 /**
  * Every option `readFileSync` accepts, as `readFile` passes it through.
  */
@@ -54,3 +45,4 @@ type ReadFileSyncOptions =
 	  })
 	| BufferEncoding
 	| null;
+import type { ObjectEncodingOptions } from "./Resolver.js";

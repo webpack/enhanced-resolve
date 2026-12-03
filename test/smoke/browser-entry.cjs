@@ -74,7 +74,7 @@ function createMemoryAsyncFs(fileMap) {
 		const names = new Set();
 		for (const entry of [...files.keys(), ...dirs]) {
 			if (entry.startsWith(prefix) && entry !== pth) {
-				const [seg] = entry.slice(prefix.length).split("/");
+				const [seg] = entry.slice(prefix.length).split("/", 1);
 				if (seg) names.add(seg);
 			}
 		}

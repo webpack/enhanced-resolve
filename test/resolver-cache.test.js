@@ -80,7 +80,7 @@ describe("Resolver join/dirname cache", () => {
 				unsafeCache: true,
 			});
 
-			resolver.join("/a/b", "c");
+			assert.strictEqual(resolver.join("/a/b", "c"), "/a/b/c");
 			resolver.dirname("/a/b/c");
 			resolver.basename("/a/b/c");
 
@@ -111,7 +111,7 @@ describe("Resolver join/dirname cache", () => {
 				unsafeCache: true,
 			});
 
-			resolver.join("/a/b", "c");
+			assert.strictEqual(resolver.join("/a/b", "c"), "/a/b/c");
 			resolver.dirname("/a/b/c");
 			resolver.basename("/a/b/c");
 
@@ -131,7 +131,7 @@ describe("Resolver join/dirname cache", () => {
 				unsafeCache: true,
 			});
 
-			resolver.join("/a/b", "c");
+			assert.strictEqual(resolver.join("/a/b", "c"), "/a/b/c");
 			resolver.dirname("/a/b/c");
 			resolver.basename("/a/b/c");
 
@@ -151,7 +151,7 @@ describe("Resolver join/dirname cache", () => {
 				unsafeCache: true,
 			});
 
-			resolver.join("/a/b", "c");
+			assert.strictEqual(resolver.join("/a/b", "c"), "/a/b/c");
 			resolver.dirname("/a/b/c");
 			resolver.basename("/a/b/c.ext", ".ext");
 

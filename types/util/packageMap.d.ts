@@ -1,4 +1,3 @@
-export type JsonObject = import("../Resolver").JsonObject;
 export type PackageMapDependencies = {
 	[specifier: string]: string;
 };
@@ -54,7 +53,7 @@ export type PackageMap = {
 		ids: string[];
 	}[];
 };
-/** @typedef {import("../Resolver").JsonObject} JsonObject */
+/** @import { JsonObject } from "../Resolver.js" */
 /** @typedef {{ [specifier: string]: string }} PackageMapDependencies */
 /**
  * A single entry of the configuration file's `packages` object.
@@ -116,3 +115,4 @@ export function parsePackageMap(
 	data: JsonObject,
 	configFilePath: string,
 ): PackageMap;
+import type { JsonObject } from "../Resolver.js";

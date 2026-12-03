@@ -1,12 +1,7 @@
 export type InnerCallback = (
 	err?: null | Error,
-	result?: null | ResolveRequest,
+	result?: null | Resolver.ResolveRequest,
 ) => void;
-export type Resolver = import("./Resolver");
-export type ResolveRequest = import("./Resolver").ResolveRequest;
-export type ResolveContext = import("./Resolver").ResolveContext;
-export type ResolveStepHook = import("./Resolver").ResolveStepHook;
-export type ResolveCallback = import("./Resolver").ResolveCallback;
 export type Alias = string | string[] | false;
 export type AliasOption = {
 	alias: Alias;
@@ -101,9 +96,9 @@ export type CompiledAliasOptions = {
 export function aliasResolveHandler(
 	resolver: Resolver,
 	options: CompiledAliasOptions,
-	target: ResolveStepHook,
-	request: ResolveRequest,
-	resolveContext: ResolveContext,
+	target: Resolver.ResolveStepHook,
+	request: Resolver.ResolveRequest,
+	resolveContext: Resolver.ResolveContext,
 	callback: InnerCallback,
 ): void;
 /**
@@ -126,3 +121,4 @@ export function compileAliasOptions(
 	resolver: Resolver,
 	options: AliasOption[],
 ): CompiledAliasOptions;
+import type Resolver from "./Resolver.js";

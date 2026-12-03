@@ -1,5 +1,3 @@
-export type FileSystem = import("../Resolver").FileSystem;
-export type JsonObject = import("../Resolver").JsonObject;
 export type ReadJsonOptions = {
 	/**
 	 * Whether to strip JSONC comments
@@ -36,3 +34,5 @@ export function readJson(
 		content?: JsonObject,
 	) => void,
 ): void;
+import type { FileSystem } from "../Resolver.js";
+import type { JsonObject } from "../Resolver.js";

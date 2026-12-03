@@ -13,7 +13,7 @@ import enhanced from "../../../lib/index.js";
 
 const { ResolverFactory, CachedInputFileSystem } = enhanced;
 
-/** @typedef {import("../../../types").Resolver} Resolver */
+/** @import { Resolver } from "../../../types.d.ts" */
 
 /**
  * @param {import("tinybench").Bench} bench bench

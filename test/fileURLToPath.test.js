@@ -63,7 +63,7 @@ describe("fileURLToPath", () => {
 
 	it("throws for a non-file: scheme", () => {
 		assert.throws(
-			() => fileURLToPath("http://example.com/x"),
+			() => fileURLToPath("https://example.com/x"),
 			(err) => err instanceof Error && err.message.includes("scheme file"),
 		);
 	});

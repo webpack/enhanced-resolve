@@ -7,26 +7,26 @@ declare class CachedInputFileSystem {
 	constructor(fileSystem: BaseFileSystem, duration: number);
 	fileSystem: BaseFileSystem;
 	_lstatBackend: OperationMergerBackend | CacheBackend;
-	lstat: import("./Resolver").LStat | undefined;
-	lstatSync: import("./Resolver").LStatSync | undefined;
+	lstat: import("./Resolver.js").LStat | undefined;
+	lstatSync: import("./Resolver.js").LStatSync | undefined;
 	_statBackend: OperationMergerBackend | CacheBackend;
-	stat: import("./Resolver").Stat;
-	statSync: import("./Resolver").StatSync;
+	stat: import("./Resolver.js").Stat;
+	statSync: import("./Resolver.js").StatSync;
 	_readdirBackend: OperationMergerBackend | CacheBackend;
-	readdir: import("./Resolver").Readdir;
-	readdirSync: import("./Resolver").ReaddirSync;
+	readdir: import("./Resolver.js").Readdir;
+	readdirSync: import("./Resolver.js").ReaddirSync;
 	_readFileBackend: OperationMergerBackend | CacheBackend;
-	readFile: import("./Resolver").ReadFile;
-	readFileSync: import("./Resolver").ReadFileSync;
+	readFile: import("./Resolver.js").ReadFile;
+	readFileSync: import("./Resolver.js").ReadFileSync;
 	_readJsonBackend: OperationMergerBackend | CacheBackend;
-	readJson: import("./Resolver").ReadJson | undefined;
-	readJsonSync: import("./Resolver").ReadJsonSync | undefined;
+	readJson: import("./Resolver.js").ReadJson | undefined;
+	readJsonSync: import("./Resolver.js").ReadJsonSync | undefined;
 	_readlinkBackend: OperationMergerBackend | CacheBackend;
-	readlink: import("./Resolver").Readlink;
-	readlinkSync: import("./Resolver").ReadlinkSync;
+	readlink: import("./Resolver.js").Readlink;
+	readlinkSync: import("./Resolver.js").ReadlinkSync;
 	_realpathBackend: OperationMergerBackend | CacheBackend;
-	realpath: import("./Resolver").RealPath | undefined;
-	realpathSync: import("./Resolver").RealPathSync | undefined;
+	realpath: import("./Resolver.js").RealPath | undefined;
+	realpathSync: import("./Resolver.js").RealPathSync | undefined;
 	/**
 	 * @param {(string | Buffer | URL | number | (string | URL | Buffer | number)[] | Set<string | URL | Buffer | number>)=} what what to purge
 	 * @param {{ exact?: boolean, readdirPrefix?: boolean }=} options options; `exact: true` removes only cache entries whose key matches `what` exactly instead of any entry whose key starts with `what`; with `exact: true`, `readdirPrefix: true` still removes every `readdir` entry whose key starts with `what`, so the listings of directories below a changed directory are dropped while their file stats are kept
@@ -52,10 +52,6 @@ declare class CachedInputFileSystem {
 }
 declare namespace CachedInputFileSystem {
 	export {
-		FileSystem,
-		PathLike,
-		PathOrFileDescriptor,
-		SyncFileSystem,
 		BaseFileSystem,
 		FileSystemCallback,
 		EXPECTED_FUNCTION,
@@ -207,10 +203,6 @@ declare class CacheBackend {
 	_enterSyncModeWhenIdle(): void;
 	_enterIdleMode(): void;
 }
-type FileSystem = import("./Resolver").FileSystem;
-type PathLike = import("./Resolver").PathLike;
-type PathOrFileDescriptor = import("./Resolver").PathOrFileDescriptor;
-type SyncFileSystem = import("./Resolver").SyncFileSystem;
 type BaseFileSystem = FileSystem & SyncFileSystem;
 /**
  * <T>
@@ -223,3 +215,7 @@ type Provide = (
 	options: EXPECTED_ANY,
 	callback: FileSystemCallback<EXPECTED_ANY>,
 ) => void;
+import type { PathLike } from "./Resolver.js";
+import type { PathOrFileDescriptor } from "./Resolver.js";
+import type { FileSystem } from "./Resolver.js";
+import type { SyncFileSystem } from "./Resolver.js";

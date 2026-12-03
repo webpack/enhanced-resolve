@@ -7,15 +7,15 @@ declare class PackageMapPlugin {
 	 * @param {string | ResolveStepHook} target target
 	 */
 	constructor(
-		source: string | ResolveStepHook,
+		source: string | Resolver.ResolveStepHook,
 		options: PackageMapOptions,
 		symlinks: boolean,
-		target: string | ResolveStepHook,
+		target: string | Resolver.ResolveStepHook,
 	);
-	source: string | import("./Resolver").ResolveStepHook;
+	source: string | Resolver.ResolveStepHook;
 	options: PackageMapOptions;
 	symlinks: boolean;
-	target: string | import("./Resolver").ResolveStepHook;
+	target: string | Resolver.ResolveStepHook;
 	/** @type {PackageMap | undefined} */
 	_packageMap: PackageMap | undefined;
 	/** @type {PackageMapCallback[] | undefined} */
@@ -31,7 +31,7 @@ declare class PackageMapPlugin {
 	 */
 	_getPackageMap(
 		resolver: Resolver,
-		resolveContext: ResolveContext,
+		resolveContext: Resolver.ResolveContext,
 		callback: PackageMapCallback,
 	): void;
 	/**
@@ -55,23 +55,10 @@ declare class PackageMapPlugin {
 	apply(resolver: Resolver): void;
 }
 declare namespace PackageMapPlugin {
-	export {
-		Resolver,
-		ResolveContext,
-		ResolveRequest,
-		ResolveStepHook,
-		PackageMap,
-		PackageMapPackages,
-		PackageMapOptions,
-		PackageMapCallback,
-	};
+	export { PackageMapOptions, PackageMapCallback };
 }
-type Resolver = import("./Resolver");
-type ResolveContext = import("./Resolver").ResolveContext;
-type ResolveRequest = import("./Resolver").ResolveRequest;
-type ResolveStepHook = import("./Resolver").ResolveStepHook;
-type PackageMap = import("./util/packageMap").PackageMap;
-type PackageMapPackages = import("./util/packageMap").PackageMapPackages;
+import type Resolver from "./Resolver.js";
+import type { PackageMap } from "./util/packageMap.js";
 type PackageMapOptions = {
 	/**
 	 * absolute path of the configuration file, read lazily when `packages` is not given
@@ -83,3 +70,4 @@ type PackageMapOptions = {
 	packages: PackageMapPackages | null;
 };
 type PackageMapCallback = (err: Error | null, packageMap?: PackageMap) => void;
+import type { PackageMapPackages } from "./util/packageMap.js";
