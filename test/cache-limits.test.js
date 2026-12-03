@@ -27,7 +27,8 @@ describe("cache limits", () => {
 			cachedCdUp(path.join(missing, `d${i}`, "x"));
 		}
 		assert.strictEqual(cachedCdUp(first), parent);
-		assert.strictEqual(cachedCdUp(path.parse(missing).root), null);
+		const { root } = path.parse(missing);
+		assert.strictEqual(cachedCdUp(root), cdUp(root));
 	});
 
 	it("should keep returning the ancestors of a path past the limit", () => {
