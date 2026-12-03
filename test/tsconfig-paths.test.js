@@ -2576,6 +2576,141 @@ describe("TsconfigPathsPlugin", () => {
 			);
 		});
 
+		it("should apply references nested in a symlinked reference under the symlink path", () => {
+			const root = writeFiles({
+				"tsconfig.json": { references: [{ path: "./link" }] },
+				"project/tsconfig.json": {
+					compilerOptions: { paths: { "~/*": ["./x/*"] } },
+					references: [{ path: "./child" }],
+				},
+				"project/x/y.ts": "",
+				"project/child/tsconfig.json": {
+					compilerOptions: { paths: { "~/*": ["./c/*"] } },
+				},
+				"project/child/c/y.ts": "",
+			});
+			fs.symlinkSync(
+				path.join(root, "project"),
+				path.join(root, "link"),
+				"junction",
+			);
+			const resolver = ResolverFactory.createResolver({
+				fileSystem: new CachedInputFileSystem(fs, 4000),
+				extensions: [".ts"],
+				symlinks: false,
+				tsconfig: {
+					configFile: path.join(root, "tsconfig.json"),
+					references: "auto",
+				},
+				useSyncFileSystemCalls: true,
+			});
+			assert.strictEqual(
+				resolver.resolveSync({}, path.join(root, "link", "child"), "~/y"),
+				path.join(root, "project", "child", "c", "y.ts"),
+			);
+		});
+
+		it("should rebuild the paths map when an extensionless extends becomes a file", (t, done) => {
+			const root = writeFiles({
+				"tsconfig.json": { extends: "./base" },
+				"base.json": { compilerOptions: { paths: { "@/*": ["./a/*"] } } },
+				"a/x.ts": "",
+				"b/x.ts": "",
+			});
+			const cachedFileSystem = new CachedInputFileSystem(fs, 60000);
+			const extensionless = path.join(root, "base");
+			// Purging "base" from the cache would purge "base.json" too
+			const fileSystem = Object.create(cachedFileSystem);
+			/**
+			 * @param {string} file file
+			 * @param {(err: NodeJS.ErrnoException | null, stats?: fs.Stats) => void} callback callback
+			 * @returns {void}
+			 */
+			fileSystem.stat = (file, callback) => {
+				if (file === extensionless) return fs.stat(file, callback);
+				return cachedFileSystem.stat(file, callback);
+			};
+			const resolver = ResolverFactory.createResolver({
+				fileSystem,
+				extensions: [".ts"],
+				tsconfig: path.join(root, "tsconfig.json"),
+			});
+			resolver.resolve({}, root, "@/x", {}, (err, result) => {
+				if (err) return done(err);
+				assert.strictEqual(result, path.join(root, "a", "x.ts"));
+				// Still no "base" file: the cached map is used
+				resolver.resolve({}, root, "@/x", {}, (err1, result1) => {
+					if (err1) return done(err1);
+					assert.strictEqual(result1, path.join(root, "a", "x.ts"));
+					writeFiles(
+						{ base: { compilerOptions: { paths: { "@/*": ["./b/*"] } } } },
+						root,
+					);
+					resolver.resolve({}, root, "@/x", {}, (err2, result2) => {
+						if (err2) return done(err2);
+						assert.strictEqual(result2, path.join(root, "b", "x.ts"));
+						done();
+					});
+				});
+			});
+		});
+
+		it("should not cache a paths map built from two versions of a config", (t, done) => {
+			const root = writeFiles({
+				"tsconfig.json": { references: [{ path: "./r1" }, { path: "./r2" }] },
+				"base.json": "",
+				"r1/tsconfig.json": { extends: "../base.json" },
+				"r2/tsconfig.json": { extends: "../base.json" },
+				"r1/a/x.ts": "",
+				"r1/b/x.ts": "",
+			});
+			const base = path.join(root, "base.json");
+			/**
+			 * @param {string} target directory of the mapping
+			 * @returns {Buffer} base.json contents
+			 */
+			const baseWith = (target) =>
+				Buffer.from(
+					JSON.stringify({
+						compilerOptions: {
+							paths: { "@/*": [`\${configDir}/${target}/*`] },
+						},
+					}),
+				);
+			const first = baseWith("a");
+			const later = baseWith("b");
+			let reads = 0;
+			const cachedFileSystem = new CachedInputFileSystem(fs, 60000);
+			// The first read of base.json sees an older version than the next ones
+			const fileSystem = Object.create(cachedFileSystem);
+			/**
+			 * @param {string} file file
+			 * @param {(err: null, data: Buffer) => void} callback callback
+			 * @returns {void}
+			 */
+			fileSystem.readFile = (file, callback) => {
+				if (file === base) return callback(null, reads++ === 0 ? first : later);
+				return cachedFileSystem.readFile(file, callback);
+			};
+			const resolver = ResolverFactory.createResolver({
+				fileSystem,
+				extensions: [".ts"],
+				tsconfig: {
+					configFile: path.join(root, "tsconfig.json"),
+					references: "auto",
+				},
+			});
+			const r1 = path.join(root, "r1");
+			resolver.resolve({}, r1, "@/x", {}, (err) => {
+				if (err) return done(err);
+				resolver.resolve({}, r1, "@/x", {}, (err2, result) => {
+					if (err2) return done(err2);
+					assert.strictEqual(result, path.join(r1, "b", "x.ts"));
+					done();
+				});
+			});
+		});
+
 		it("should rebuild the paths map when a reference symlink moves", () => {
 			const root = writeFiles({
 				"tsconfig.json": { references: [{ path: "./link" }] },

@@ -253,6 +253,10 @@ type BuildInputs = {
 	 */
 	realPaths: Map<string, string | typeof READ_FAILED>;
 	/**
+	 * whether each extensionless `extends` path is a file
+	 */
+	isFile: Map<string, boolean>;
+	/**
 	 * false when an input cannot be checked again
 	 */
 	cacheable: boolean;

@@ -717,6 +717,7 @@ describe("alias that matches its own target", () => {
 			"/r/new/foo.js": "",
 			"/r/old/app/foo.js": "",
 			"/p/x1.js": "",
+			"/p/src/bar.js": "",
 			"/p/node_modules/m0/.keep": "",
 			"/p/node_modules/m1/.keep": "",
 			"/p/node_modules/m2/.keep": "",
@@ -800,6 +801,13 @@ describe("alias that matches its own target", () => {
 		assert.throws(
 			() => create({ "*.js": "./x2.js" }).resolveSync({}, "/p", "./a.js"),
 			/Recursion in resolving/,
+		);
+	});
+
+	it("should resolve a file alias with an absolute wildcard name from the file's directory", () => {
+		assert.strictEqual(
+			create({ "/p/*/foo": "./bar" }).resolveSync({}, "/p", "./src/foo"),
+			"/p/src/bar.js",
 		);
 	});
 
