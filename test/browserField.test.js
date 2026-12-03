@@ -337,7 +337,7 @@ describe("browserField edge cases", () => {
 	});
 
 	/**
-	 * @returns {{ resolver: import("../").Resolver, source: import("../").ResolveStepHook }} plugin applied to a bare resolver
+	 * @returns {{ resolver: import("../").Resolver, source: import("../lib/Resolver").ResolveStepHook }} plugin applied to a bare resolver
 	 */
 	const applyPlugin = () => {
 		const resolver = create({});

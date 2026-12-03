@@ -178,6 +178,7 @@ describe("plugins without a path or request", () => {
 				assert.ifError(err);
 				assert.strictEqual(result, undefined);
 				// No request reads as an empty module name, joined as "/"
+				assert.ok(seen);
 				assert.strictEqual(seen.length, 1);
 				assert.strictEqual(seen[0].path, "/");
 				assert.strictEqual(seen[0].request, ".");

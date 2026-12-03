@@ -7,6 +7,33 @@ const url = require("url");
 const resolve = require("../");
 const { describe, it } = require("./_runner");
 
+/**
+ * Load a module again, so code it runs on load sees the current globals.
+ * @param {string} id module path
+ * @returns {unknown} the fresh module
+ */
+const requireFresh = (id) => {
+	// jest keeps its own module registry
+	// eslint-disable-next-line jsdoc/reject-any-type
+	const { jest } = /** @type {any} */ (global);
+	let mod;
+	if (jest) {
+		jest.isolateModules(() => {
+			mod = require(id);
+		});
+		return mod;
+	}
+	const file = require.resolve(id);
+	const cached = require.cache[file];
+	delete require.cache[file];
+	try {
+		mod = require(id);
+	} finally {
+		if (cached) require.cache[file] = cached;
+	}
+	return mod;
+};
+
 const fixtures = path.join(__dirname, "fixtures");
 
 const asyncContextResolve = resolve.create({
@@ -392,6 +419,226 @@ describe("resolve", () => {
 		resolve(undefined, undefined, undefined, undefined, (err) => {
 			assert.ok(err instanceof Error);
 			done();
+		});
+	});
+});
+
+describe("Resolver internals", () => {
+	const fs = require("fs");
+
+	const createResolver = (options = {}) =>
+		resolve.ResolverFactory.createResolver({
+			fileSystem: new resolve.CachedInputFileSystem(fs, 4000),
+			extensions: [".js"],
+			...options,
+		});
+
+	it("should settle promises without Promise.withResolvers", async () => {
+		const promise = /** @type {{ withResolvers?: unknown }} */ (
+			/** @type {unknown} */ (Promise)
+		);
+		// eslint-disable-next-line n/no-unsupported-features/es-syntax
+		const original = promise.withResolvers;
+		let FreshResolver;
+		try {
+			// Picked when the module loads, so load it again without it
+			// eslint-disable-next-line n/no-unsupported-features/es-syntax
+			promise.withResolvers = undefined;
+			FreshResolver = /** @type {typeof import("../lib/Resolver")} */ (
+				requireFresh("../lib/Resolver")
+			);
+		} finally {
+			// eslint-disable-next-line n/no-unsupported-features/es-syntax
+			promise.withResolvers = original;
+		}
+		const r = new FreshResolver(
+			fs,
+			/** @type {import("../lib/ResolverFactory").ResolveOptions} */ ({}),
+		);
+		r.hooks.resolve.tapAsync("Test", (request, resolveContext, callback) => {
+			if (request.request !== "ok") return callback();
+			callback(null, { ...request, path: "/ok" });
+		});
+		assert.strictEqual(await r.resolvePromise({}, "/", "ok"), "/ok");
+		await assert.rejects(r.resolvePromise({}, "/", "missing"), {
+			message: "Can't resolve 'missing' in '/'",
+		});
+	});
+
+	it("should return a hook passed to ensureHook", () => {
+		const r = createResolver();
+		assert.strictEqual(r.ensureHook(r.hooks.resolve), r.hooks.resolve);
+	});
+
+	it("should call back without a result for a hook with no taps", (t, done) => {
+		const r = createResolver();
+		const hook = r.ensureHook("unusedHook");
+		r.doResolve(
+			hook,
+			{ path: fixtures, request: "./a" },
+			null,
+			{},
+			(err, result) => {
+				assert.ifError(err);
+				assert.strictEqual(result, undefined);
+				done();
+			},
+		);
+	});
+
+	it("should throw from resolveSync when a yield takes the result", () => {
+		const r = createResolver({ useSyncFileSystemCalls: true });
+		/** @type {string[]} */
+		const yielded = [];
+		assert.throws(
+			() =>
+				r.resolveSync({}, fixtures, "./a", {
+					yield: (request) =>
+						yielded.push(/** @type {string} */ (request.path)),
+				}),
+			{ message: "No result" },
+		);
+		assert.deepStrictEqual(yielded, [path.join(fixtures, "a.js")]);
+	});
+
+	it("should count and print stack entries", (t, done) => {
+		const r = createResolver({
+			modules: [path.join(fixtures, "node_modules")],
+		});
+		/** @type {{ size: number, entries: string[] } | undefined} */
+		let seen;
+		r.ensureHook("resolved").tapAsync(
+			{ name: "Test", stage: -100 },
+			(request, resolveContext, callback) => {
+				// eslint-disable-next-line jsdoc/reject-any-type
+				const { stack } = /** @type {any} */ (resolveContext);
+				if (seen === undefined) {
+					seen = { size: stack.size, entries: [...stack] };
+				}
+				callback();
+			},
+		);
+		r.resolve(
+			{},
+			fixtures,
+			"m1/a",
+			{ stack: new Set(["seeded: (/x) y"]) },
+			(err, result) => {
+				assert.ifError(err);
+				assert.strictEqual(result, path.join(fixtures, "node_modules/m1/a.js"));
+				const { size, entries } =
+					/** @type {{ size: number, entries: string[] }} */ (seen);
+				// The pre-seeded string counts too
+				assert.strictEqual(size, entries.length);
+				assert.ok(entries.includes("seeded: (/x) y"));
+				assert.ok(entries.some((entry) => entry.endsWith(" module")));
+				done();
+			},
+		);
+	});
+
+	it("should count and print stack entries of a directory request", (t, done) => {
+		const r = createResolver();
+		/** @type {{ size: number, entries: string[] } | undefined} */
+		let seen;
+		r.ensureHook("resolved").tapAsync(
+			{ name: "Test", stage: -100 },
+			(request, resolveContext, callback) => {
+				// eslint-disable-next-line jsdoc/reject-any-type
+				const { stack } = /** @type {any} */ (resolveContext);
+				if (seen === undefined) {
+					seen = { size: stack.size, entries: [...stack] };
+				}
+				callback();
+			},
+		);
+		r.resolve({}, fixtures, "./dirOrFile/", {}, (err, result) => {
+			assert.ifError(err);
+			assert.strictEqual(result, path.join(fixtures, "dirOrFile/index.js"));
+			const { size, entries } =
+				/** @type {{ size: number, entries: string[] }} */ (seen);
+			assert.strictEqual(size, entries.length);
+			assert.ok(entries.some((entry) => entry.endsWith(" directory")));
+			done();
+		});
+	});
+
+	describe("when the logging retry differs from the first pass", () => {
+		/**
+		 * @param {(request: import("../lib/Resolver").ResolveRequest, resolveContext: import("../lib/Resolver").ResolveContext, callback: (err?: Error | null, result?: import("../lib/Resolver").ResolveRequest | null) => void) => void} retry second pass
+		 * @returns {import("../lib/Resolver")} resolver
+		 */
+		const createFlaky = (retry) => {
+			const r = createResolver();
+			let calls = 0;
+			r.hooks.resolve.tapAsync(
+				{ name: "Flaky", stage: -100 },
+				(request, resolveContext, callback) => {
+					// The first pass finds nothing, so the resolver retries with a log
+					if (++calls === 1) return callback(null, null);
+					retry(request, resolveContext, callback);
+				},
+			);
+			return r;
+		};
+
+		it("should report an error of the retry", (t, done) => {
+			const r = createFlaky((request, resolveContext, callback) =>
+				callback(new Error("retry failed")),
+			);
+			r.resolve({}, fixtures, "./a", {}, (err) => {
+				assert.strictEqual(/** @type {Error} */ (err).message, "retry failed");
+				done();
+			});
+		});
+
+		it("should yield a result the retry returns", (t, done) => {
+			const r = createFlaky((request, resolveContext, callback) =>
+				callback(null, { ...request, path: "/returned" }),
+			);
+			/** @type {string[]} */
+			const yielded = [];
+			r.resolve(
+				{},
+				fixtures,
+				"./a",
+				{
+					yield: (request) =>
+						yielded.push(/** @type {string} */ (request.path)),
+				},
+				(err, result) => {
+					assert.ifError(err);
+					assert.strictEqual(result, undefined);
+					assert.deepStrictEqual(yielded, ["/returned"]);
+					done();
+				},
+			);
+		});
+
+		it("should finish a yield of the retry", (t, done) => {
+			const r = createFlaky((request, resolveContext, callback) => {
+				/** @type {NonNullable<typeof resolveContext.yield>} */ (
+					resolveContext.yield
+				)({ ...request, path: "/yielded" });
+				callback(null, null);
+			});
+			/** @type {string[]} */
+			const yielded = [];
+			r.resolve(
+				{},
+				fixtures,
+				"./a",
+				{
+					yield: (request) =>
+						yielded.push(/** @type {string} */ (request.path)),
+				},
+				(err, result) => {
+					assert.ifError(err);
+					assert.strictEqual(result, undefined);
+					assert.deepStrictEqual(yielded, ["/yielded"]);
+					done();
+				},
+			);
 		});
 	});
 });

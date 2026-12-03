@@ -3520,3 +3520,28 @@ describe("ExportsFieldPlugin with a throwing callback", () => {
 		assert.strictEqual(calls, 1);
 	});
 });
+
+describe("exports field target errors", () => {
+	const { Volume } = require("memfs");
+
+	it("should pass on an error from resolving the target", () => {
+		const resolver = ResolverFactory.createResolver({
+			// @ts-expect-error for tests
+			fileSystem: Volume.fromJSON({
+				"/node_modules/pkg/package.json": JSON.stringify({
+					exports: { "./x": "./sub/index.js" },
+				}),
+				// The target directory has its own description file, broken
+				"/node_modules/pkg/sub/package.json": "{ not json",
+				"/node_modules/pkg/sub/index.js": "",
+			}),
+			useSyncFileSystemCalls: true,
+		});
+		assert.throws(
+			() => resolver.resolveSync({}, "/", "pkg/x"),
+			(err) =>
+				err instanceof Error &&
+				!/Can't resolve|no valid target/.test(err.message),
+		);
+	});
+});

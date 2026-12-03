@@ -450,4 +450,167 @@ describe("pnp", () => {
 			}
 		}
 	});
+
+	it("wraps module.findPnpApi when process.versions.pnp is set", () => {
+		// eslint-disable-next-line jsdoc/reject-any-type
+		const nodeModule = /** @type {any} */ (require("module"));
+
+		// eslint-disable-next-line jsdoc/reject-any-type
+		const { versions } = /** @type {any} */ (process);
+		const { pnp: originalPnp } = versions;
+		const originalFindPnpApi = nodeModule.findPnpApi;
+		/** @type {string[]} */
+		const issuers = [];
+		try {
+			Object.defineProperty(versions, "pnp", {
+				value: "3.0.0",
+				configurable: true,
+			});
+			nodeModule.findPnpApi = (/** @type {string} */ issuer) => {
+				issuers.push(issuer);
+				if (!issuer.startsWith("/managed/")) return null;
+				return {
+					resolveToUnqualified: (
+						/** @type {string} */ request,
+						/** @type {string} */ from,
+					) => `/unqualified/${request}?from=${from}`,
+				};
+			};
+			const resolver = ResolverFactory.createResolver({
+				fileSystem: nodeFileSystem,
+			});
+			const { pnpApi } =
+				/** @type {{ pnpApi: import("../lib/PnpPlugin").PnpApiImpl }} */ (
+					/** @type {unknown} */ (resolver.options)
+				);
+			assert.strictEqual(
+				pnpApi.resolveToUnqualified("pkg", "/managed/index.js", {
+					considerBuiltins: false,
+				}),
+				"/unqualified/pkg?from=/managed/index.js",
+			);
+			// An issuer outside PnP is left to the normal module lookup
+			assert.strictEqual(
+				pnpApi.resolveToUnqualified("pkg", "/other/index.js", {
+					considerBuiltins: false,
+				}),
+				null,
+			);
+			assert.deepStrictEqual(issuers, ["/managed/index.js", "/other/index.js"]);
+		} finally {
+			nodeModule.findPnpApi = originalFindPnpApi;
+			if (originalPnp === undefined) {
+				delete versions.pnp;
+			} else {
+				Object.defineProperty(versions, "pnp", {
+					value: originalPnp,
+					configurable: true,
+				});
+			}
+		}
+	});
+});
+
+describe("pnp edge cases", () => {
+	const { Volume } = require("memfs");
+	const PnpPlugin = require("../lib/PnpPlugin");
+
+	/**
+	 * @param {Record<string, string | null>} map unqualified path per request, `null` for unmanaged
+	 * @returns {import("../lib/PnpPlugin").PnpApiImpl} pnp API
+	 */
+	const createPnpApi = (map) => ({
+		resolveToUnqualified: (request) =>
+			Object.prototype.hasOwnProperty.call(map, request) ? map[request] : null,
+	});
+
+	/**
+	 * @param {Record<string, string>} files files
+	 * @param {import("../lib/PnpPlugin").PnpApiImpl} pnpApi pnp API
+	 * @returns {import("../lib/Resolver")} resolver
+	 */
+	const createResolver = (files, pnpApi) =>
+		ResolverFactory.createResolver({
+			// @ts-expect-error for tests
+			fileSystem: Volume.fromJSON(files),
+			useSyncFileSystemCalls: true,
+			pnpApi,
+		});
+
+	const notAnError = /Can't resolve/;
+
+	it("should pass on an error from the package pnp resolved to", () => {
+		const resolver = createResolver(
+			{
+				"/deps/dep/package.json": "{ not json",
+				"/deps/dep/index.js": "",
+				"/app/index.js": "",
+			},
+			createPnpApi({ dep: "/deps/dep" }),
+		);
+		assert.throws(
+			() => resolver.resolveSync({}, "/app", "dep"),
+			(err) => err instanceof Error && !notAnError.test(err.message),
+		);
+	});
+
+	it("should pass on an error from the alternatives of an unmanaged issuer", () => {
+		const resolver = createResolver(
+			{
+				"/app/node_modules/dep/package.json": "{ not json",
+				"/app/node_modules/dep/index.js": "",
+			},
+			createPnpApi({}),
+		);
+		assert.throws(
+			() => resolver.resolveSync({}, "/app", "dep"),
+			(err) => err instanceof Error && !notAnError.test(err.message),
+		);
+	});
+
+	it("should not record a pnp API file the API does not report", () => {
+		const resolver = createResolver(
+			{ "/deps/dep/index.js": "", "/app/index.js": "" },
+			createPnpApi({ dep: "/deps/dep" }),
+		);
+		/** @type {Set<string>} */
+		const fileDependencies = new Set();
+		assert.strictEqual(
+			resolver.resolveSync({}, "/app", "dep", { fileDependencies }),
+			"/deps/dep/index.js",
+		);
+		assert.ok(fileDependencies.size > 0);
+		// `pnpapi` resolves to nothing here, so only real lookups are recorded
+		assert.ok(
+			[...fileDependencies].every((file) => file.startsWith("/deps/")),
+			[...fileDependencies].join("\n"),
+		);
+	});
+
+	for (const [title, request] of [
+		["without a request string", undefined],
+		["that is not a package name", "/absolute"],
+	]) {
+		it(`should skip a request ${title}`, (t, done) => {
+			const resolver = createResolver({}, createPnpApi({}));
+			resolver.ensureHook("pnp-test");
+			new PnpPlugin(
+				"pnp-test",
+				createPnpApi({}),
+				"pnp-done",
+				"pnp-alternate",
+			).apply(resolver);
+			resolver.doResolve(
+				resolver.ensureHook("pnp-test"),
+				{ path: "/app", request },
+				null,
+				{},
+				(err, result) => {
+					assert.ifError(err);
+					assert.strictEqual(result, undefined);
+					done();
+				},
+			);
+		});
+	}
 });

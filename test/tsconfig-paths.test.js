@@ -2936,7 +2936,9 @@ describe("TsconfigPathsPlugin rare paths", () => {
 	const create = (files, tsconfig, options = {}) => {
 		const volume = Volume.fromJSON(files);
 		const cachedFs = new CachedInputFileSystem(
-			/** @type {import("../").FileSystem} */ (/** @type {unknown} */ (volume)),
+			/** @type {import("../lib/CachedInputFileSystem").BaseFileSystem} */ (
+				/** @type {unknown} */ (volume)
+			),
 			60000,
 		);
 		const resolver = ResolverFactory.createResolver({

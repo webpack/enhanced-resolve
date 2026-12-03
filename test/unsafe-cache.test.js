@@ -322,6 +322,144 @@ describe("unsafe-cache", () => {
 	});
 });
 
+describe("unsafe-cache edge cases", () => {
+	const { Volume } = require("memfs");
+
+	/**
+	 * @param {Record<string, string>} files files
+	 * @param {import("../").UnsafeCache} cache cache
+	 * @param {object=} options more options
+	 * @returns {import("../lib/Resolver")} resolver
+	 */
+	const createResolver = (files, cache, options = {}) =>
+		resolve.ResolverFactory.createResolver({
+			fileSystem: Volume.fromJSON(files),
+			useSyncFileSystemCalls: true,
+			unsafeCache: cache,
+			...options,
+		});
+
+	/**
+	 * @param {import("../lib/Resolver")} resolver resolver
+	 * @param {string} request request
+	 * @returns {{ err: Error | null | undefined, yielded: (string | false | undefined)[] }} outcome
+	 */
+	const resolveYield = (resolver, request) => {
+		/** @type {(string | false | undefined)[]} */
+		const yielded = [];
+		/** @type {Error | null | undefined} */
+		let error;
+		resolver.resolve(
+			{},
+			"/",
+			request,
+			{ yield: (result) => yielded.push(result.path) },
+			(err) => {
+				error = err;
+			},
+		);
+		return { err: error, yielded };
+	};
+
+	it("should yield a cached entry that is a single result", () => {
+		/** @type {import("../").UnsafeCache} */
+		const cache = {};
+		const resolver = createResolver({ "/a.js": "" }, cache);
+		assert.deepStrictEqual(resolveYield(resolver, "./a.js").yielded, ["/a.js"]);
+		const keys = Object.keys(cache).filter((key) => key.includes('"yield"'));
+		assert.strictEqual(keys.length, 1);
+		// A cache filled elsewhere may hold one result instead of a list
+		cache[keys[0]] = { path: "/single.js" };
+		assert.deepStrictEqual(resolveYield(resolver, "./a.js").yielded, [
+			"/single.js",
+		]);
+	});
+
+	it("should yield and cache a result returned instead of yielded", () => {
+		/** @type {import("../").UnsafeCache} */
+		const cache = {};
+		const resolver = createResolver({ "/a.js": "" }, cache, {
+			plugins: [
+				{
+					/**
+					 * @param {import("../lib/Resolver")} r resolver
+					 */
+					apply(r) {
+						// A plugin that returns its result even when yielding
+						r.getHook("resolved").tapAsync(
+							{ name: "ReturnResult", stage: -100 },
+							(request, resolveContext, callback) =>
+								callback(null, { ...request, path: "/returned.js" }),
+						);
+					},
+				},
+			],
+		});
+		assert.deepStrictEqual(resolveYield(resolver, "./a.js").yielded, [
+			"/returned.js",
+		]);
+		// Served from the cache the second time
+		assert.deepStrictEqual(resolveYield(resolver, "./a.js").yielded, [
+			"/returned.js",
+		]);
+	});
+
+	it("should not cache a failed or erroring resolve", () => {
+		/** @type {import("../").UnsafeCache} */
+		const cache = {};
+		const resolver = createResolver(
+			{
+				"/node_modules/pkg/package.json": JSON.stringify({
+					exports: { ".": "./index.js" },
+				}),
+				"/node_modules/pkg/index.js": "",
+			},
+			cache,
+		);
+		assert.throws(() => resolver.resolveSync({}, "/", "./missing.js"), {
+			message: /Can't resolve '\.\/missing\.js'/,
+		});
+		assert.throws(
+			() => resolver.resolveSync({}, "/", "pkg/hidden"),
+			/is not exported/,
+		);
+		assert.ok(resolveYield(resolver, "pkg/hidden").err);
+		assert.deepStrictEqual(
+			Object.values(cache).filter(
+				(entry) => !Array.isArray(entry) || entry.length > 0,
+			),
+			[],
+		);
+	});
+
+	it("should cache a relative request that leaves its package", () => {
+		/** @type {import("../").UnsafeCache} */
+		const cache = {};
+		const resolver = createResolver(
+			{
+				"/pkg/package.json": "{}",
+				"/pkg/src/a.js": "",
+				"/outside.js": "",
+			},
+			cache,
+		);
+		assert.strictEqual(
+			resolver.resolveSync({}, "/pkg/src", "../../outside.js"),
+			"/outside.js",
+		);
+		assert.ok(
+			Object.keys(cache).some((key) =>
+				key.includes('"request":"../outside.js"'),
+			),
+			Object.keys(cache).join("\n"),
+		);
+		assert.strictEqual(
+			resolver.resolveSync({}, "/pkg/src", "../../outside.js"),
+			"/outside.js",
+		);
+	});
+});
+
 describe("unsafe-cache with a context JSON can't encode", () => {
 	it("resolves without caching", (t, done) => {
 		const fixtures = path.join(__dirname, "fixtures");
