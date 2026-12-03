@@ -604,6 +604,11 @@ declare class StackEntry {
 	/** @type {number} */
 	depth: number;
 	/**
+	 * First entry of the resolve, which keys its per-resolve state
+	 * @type {StackEntry}
+	 */
+	root: StackEntry;
+	/**
 	 * Walk the linked list looking for an entry with the same request shape.
 	 * Set-compatible: callers that used `stack.has(entry)` keep working.
 	 *
