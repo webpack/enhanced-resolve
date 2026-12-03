@@ -82,6 +82,10 @@ export type CompiledAliasOptions = {
 	 * true when the bucket fast-path should be used at resolve time
 	 */
 	useBuckets: boolean;
+	/**
+	 * first char code of every name when they all share one, otherwise -1
+	 */
+	onlyFirstChar: number;
 };
 /** @typedef {(err?: null | Error, result?: null | ResolveRequest) => void} InnerCallback */
 /**
