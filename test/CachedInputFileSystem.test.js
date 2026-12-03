@@ -1024,10 +1024,52 @@ describe("cachedInputFileSystem with a throwing callback", () => {
 			throw new Error("callback failed");
 		});
 		// The sync call completes the pending async one, so its callback runs.
-		assert.throws(() => fs.statSync("/a"), /callback failed/);
+		const { nextTick } = process;
+		/** @type {(() => void)[]} */
+		const ticks = [];
+		process.nextTick = /** @type {typeof nextTick} */ (
+			(/** @type {() => void} */ fn) => ticks.push(fn)
+		);
+		let result;
+		try {
+			result = fs.statSync("/a");
+		} finally {
+			process.nextTick = nextTick;
+		}
+		assert.deepStrictEqual(result, { file: "/a" });
+		assert.strictEqual(ticks.length, 1);
+		assert.throws(ticks[0], /callback failed/);
 		/** @type {() => void} */ (complete)();
 		assert.strictEqual(calls, 1);
 		done();
+	});
+
+	it("keeps the sync call's own error when a pending callback throws", () => {
+		const fs = new CachedInputFileSystem(
+			asFileSystem({
+				stat() {},
+				statSync: () => {
+					throw new Error("stat failed");
+				},
+			}),
+			4000,
+		);
+		fs.stat("/a", () => {
+			throw new Error("callback failed");
+		});
+		const { nextTick } = process;
+		/** @type {(() => void)[]} */
+		const ticks = [];
+		process.nextTick = /** @type {typeof nextTick} */ (
+			(/** @type {() => void} */ fn) => ticks.push(fn)
+		);
+		try {
+			assert.throws(() => fs.statSync("/a"), /stat failed/);
+		} finally {
+			process.nextTick = nextTick;
+		}
+		assert.strictEqual(ticks.length, 1);
+		assert.throws(ticks[0], /callback failed/);
 	});
 });
 
