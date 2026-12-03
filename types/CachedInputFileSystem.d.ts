@@ -84,13 +84,13 @@ declare class OperationMergerBackend {
 				options: object | FileSystemCallback<EXPECTED_ANY> | undefined,
 				callback?: FileSystemCallback<EXPECTED_ANY> | undefined,
 		  ) => EXPECTED_ANY)
-		| null;
+		| undefined;
 	provideSync:
 		| ((
 				path: PathLike | PathOrFileDescriptor,
 				options?: object | undefined,
 		  ) => EXPECTED_ANY)
-		| null;
+		| undefined;
 	purge(): void;
 	purgeParent(): void;
 }
