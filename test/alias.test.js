@@ -783,6 +783,26 @@ describe("alias that matches its own target", () => {
 		);
 	});
 
+	it("should not rewrite a constant target that the name matches", () => {
+		assert.strictEqual(
+			create({ "*1": "x1" }, { modules: "/p" }).resolveSync({}, "/", "1"),
+			"/p/x1.js",
+		);
+		assert.strictEqual(
+			create({ "*.js": "./x1.js" }).resolveSync({}, "/p", "./a.js"),
+			"/p/x1.js",
+		);
+		assert.strictEqual(
+			create({ "*.js": "./x1.js" }).resolveSync({}, "/p", "/p/a.js"),
+			"/p/x1.js",
+		);
+		// A missing target fails instead of overflowing the stack
+		assert.throws(
+			() => create({ "*.js": "./x2.js" }).resolveSync({}, "/p", "./a.js"),
+			/Recursion in resolving/,
+		);
+	});
+
 	it("should keep a trailing backslash of a POSIX path", () => {
 		const { compileAliasOptions } = require("../lib/AliasUtils");
 

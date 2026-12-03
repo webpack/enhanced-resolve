@@ -251,7 +251,7 @@ type BuildInputs = {
 	/**
 	 * real path of each reference directory
 	 */
-	realpaths: Map<string, string | typeof READ_FAILED>;
+	realPaths: Map<string, string | typeof READ_FAILED>;
 	/**
 	 * false when an input cannot be checked again
 	 */
