@@ -2919,3 +2919,242 @@ describe("TsconfigPathsPlugin", () => {
 		});
 	});
 });
+
+describe("TsconfigPathsPlugin rare paths", () => {
+	const { Volume } = require("memfs");
+
+	const pathsConfig = JSON.stringify({
+		compilerOptions: { paths: { "@/*": ["./src/*"] } },
+	});
+
+	/**
+	 * @param {Record<string, string>} files files
+	 * @param {import("../lib/ResolverFactory").UserResolveOptions["tsconfig"]} tsconfig tsconfig option
+	 * @param {Partial<import("../lib/ResolverFactory").UserResolveOptions>=} options more resolver options
+	 * @returns {{ resolver: import("../").Resolver, volume: ReturnType<typeof Volume.fromJSON>, cachedFs: CachedInputFileSystem }} resolver
+	 */
+	const create = (files, tsconfig, options = {}) => {
+		const volume = Volume.fromJSON(files);
+		const cachedFs = new CachedInputFileSystem(
+			/** @type {import("../").FileSystem} */ (/** @type {unknown} */ (volume)),
+			60000,
+		);
+		const resolver = ResolverFactory.createResolver({
+			fileSystem: cachedFs,
+			extensions: [".ts", ".js"],
+			useSyncFileSystemCalls: true,
+			...(tsconfig !== undefined && { tsconfig }),
+			...options,
+		});
+		return { resolver, volume, cachedFs };
+	};
+
+	it("should find the config upward with an options object without a file", () => {
+		const plugin = new TsconfigPathsPlugin({});
+		assert.strictEqual(plugin.isAutoConfigFile, true);
+		assert.strictEqual(plugin.configFile, "tsconfig.json");
+		const { resolver } = create(
+			{ "/p/tsconfig.json": pathsConfig, "/p/src/x.ts": "", "/p/a/b.ts": "" },
+			undefined,
+			{ plugins: [plugin] },
+		);
+		const fileDependencies = new Set();
+		/** @type {string | false | undefined} */
+		let result;
+		resolver.resolve({}, "/p/a", "@/x", { fileDependencies }, (err, r) => {
+			assert.ifError(err);
+			result = r;
+		});
+		assert.strictEqual(result, "/p/src/x.ts");
+		assert.ok(fileDependencies.has("/p/tsconfig.json"));
+	});
+
+	it("should resolve a module when no config exists up to the root", () => {
+		const { resolver } = create({ "/p/node_modules/m/index.js": "" }, true);
+		assert.strictEqual(
+			resolver.resolveSync({}, "/p", "m"),
+			"/p/node_modules/m/index.js",
+		);
+	});
+
+	it("should record the config for a module request with a config file", () => {
+		const { resolver } = create(
+			{ "/p/tsconfig.json": pathsConfig, "/p/node_modules/m/index.js": "" },
+			"/p/tsconfig.json",
+		);
+		const fileDependencies = new Set();
+		/** @type {string | false | undefined} */
+		let result;
+		resolver.resolve({}, "/p", "m", { fileDependencies }, (err, r) => {
+			assert.ifError(err);
+			result = r;
+		});
+		assert.strictEqual(result, "/p/node_modules/m/index.js");
+		assert.ok(fileDependencies.has("/p/tsconfig.json"));
+	});
+
+	it("should use the main config for a request without a path", (t, done) => {
+		const { resolver } = create(
+			{ "/p/tsconfig.json": pathsConfig, "/p/src/x.ts": "" },
+			undefined,
+		);
+		const plugin = new TsconfigPathsPlugin("/p/tsconfig.json");
+		/** @type {import("../").ResolveRequest} */
+		const request = { path: false, request: "@/x" };
+		plugin._getTsconfigPathsMap(resolver, request, {}, (err, map) => {
+			if (err) return done(err);
+			assert.ok(map);
+			assert.strictEqual(
+				plugin._selectPathsDataForContext(request.path, map),
+				map.main,
+			);
+			done();
+		});
+	});
+
+	it("should pass on a config error of a module request", (t, done) => {
+		const { resolver } = create({}, "/p/tsconfig.json");
+		resolver
+			.getHook("raw-module")
+			.callAsync({ path: "/p", request: "m" }, {}, (err) => {
+				assert.ok(err);
+				assert.strictEqual(
+					/** @type {NodeJS.ErrnoException} */ (err).code,
+					"ENOENT",
+				);
+				done();
+			});
+	});
+
+	it("should ignore the paths outside of every project", () => {
+		const { resolver } = create(
+			{
+				"/p/tsconfig.json": JSON.stringify({
+					compilerOptions: { paths: { "@/*": ["./src/*"] } },
+					references: [{ path: "./ref" }],
+				}),
+				"/p/ref/tsconfig.json": pathsConfig,
+				"/p/src/m.ts": "",
+				"/other/node_modules/@/m/index.js": "",
+				"/other/x.ts": "",
+			},
+			{ configFile: "/p/tsconfig.json", references: "auto" },
+		);
+		for (let i = 0; i < 2; i++) {
+			// The second time the context is cached as outside of every project
+			assert.strictEqual(
+				resolver.resolveSync({}, "/other", "@/m"),
+				"/other/node_modules/@/m/index.js",
+			);
+			assert.strictEqual(
+				resolver.resolveSync({}, "/other", "./x"),
+				"/other/x.ts",
+			);
+		}
+	});
+
+	it("should pass on an error of the mapped request", () => {
+		const { resolver } = create(
+			{ "/p/tsconfig.json": pathsConfig, "/p/src/x.ts": "" },
+			"/p/tsconfig.json",
+			{
+				plugins: [
+					{
+						/**
+						 * @param {import("../").Resolver} resolver resolver
+						 */
+						apply(resolver) {
+							resolver
+								.getHook("internal-resolve")
+								.tapAsync(
+									{ name: "Fail", stage: -100 },
+									(request, resolveContext, callback) =>
+										callback(new Error(`failed ${request.request}`)),
+								);
+						},
+					},
+				],
+			},
+		);
+		assert.throws(() => resolver.resolveSync({}, "/p", "@/x"), /failed/);
+	});
+
+	it("should load a reference with an empty list of references", () => {
+		const { resolver } = create(
+			{
+				"/p/tsconfig.json": JSON.stringify({ references: [{ path: "./ref" }] }),
+				"/p/ref/tsconfig.json": JSON.stringify({
+					compilerOptions: { paths: { "@/*": ["./src/*"] } },
+					references: [],
+				}),
+				"/p/ref/src/x.ts": "",
+			},
+			{ configFile: "/p/tsconfig.json", references: "auto" },
+		);
+		assert.strictEqual(
+			resolver.resolveSync({}, "/p/ref", "@/x"),
+			"/p/ref/src/x.ts",
+		);
+	});
+
+	it("should skip a reference that does not exist", () => {
+		const { resolver } = create(
+			{
+				"/p/tsconfig.json": JSON.stringify({
+					compilerOptions: { paths: { "@/*": ["./src/*"] } },
+					references: [{ path: "./missing" }],
+				}),
+				"/p/src/x.ts": "",
+			},
+			{ configFile: "/p/tsconfig.json", references: "auto" },
+		);
+		assert.strictEqual(resolver.resolveSync({}, "/p", "@/x"), "/p/src/x.ts");
+	});
+
+	it("should fail with a missing config in an extends list", () => {
+		const { resolver } = create(
+			{
+				"/p/tsconfig.json": JSON.stringify({ extends: ["./missing.json"] }),
+				"/p/x.ts": "",
+			},
+			"/p/tsconfig.json",
+		);
+		assert.throws(() => resolver.resolveSync({}, "/p", "./x"), /ENOENT/);
+	});
+
+	it("should rebuild the paths map when an extended config is deleted", () => {
+		const { resolver, volume, cachedFs } = create(
+			{
+				"/p/tsconfig.json": JSON.stringify({ extends: "./base.json" }),
+				"/p/base.json": pathsConfig,
+				"/p/src/x.ts": "",
+			},
+			"/p/tsconfig.json",
+		);
+		assert.strictEqual(resolver.resolveSync({}, "/p", "@/x"), "/p/src/x.ts");
+		volume.unlinkSync("/p/base.json");
+		cachedFs.purge("/p/base.json");
+		assert.throws(() => resolver.resolveSync({}, "/p", "@/x"), /ENOENT/);
+	});
+
+	it("should rebuild the paths map when a reference is deleted", () => {
+		const { resolver, volume, cachedFs } = create(
+			{
+				"/p/tsconfig.json": JSON.stringify({ references: [{ path: "./ref" }] }),
+				"/p/ref/tsconfig.json": pathsConfig,
+				"/p/ref/src/x.ts": "",
+			},
+			{ configFile: "/p/tsconfig.json", references: "auto" },
+		);
+		assert.strictEqual(
+			resolver.resolveSync({}, "/p/ref", "@/x"),
+			"/p/ref/src/x.ts",
+		);
+		volume.unlinkSync("/p/ref/tsconfig.json");
+		volume.unlinkSync("/p/ref/src/x.ts");
+		volume.rmdirSync("/p/ref/src");
+		volume.rmdirSync("/p/ref");
+		cachedFs.purge("/p/ref");
+		assert.throws(() => resolver.resolveSync({}, "/p/ref", "@/x"));
+	});
+});

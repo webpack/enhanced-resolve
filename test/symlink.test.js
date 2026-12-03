@@ -539,3 +539,29 @@ describe("symlink target with a parent segment", () => {
 		assert.strictEqual(resolver.resolveSync({}, "/p", "./l"), "/p/f.js");
 	});
 });
+
+describe("SymlinkPlugin errors", () => {
+	const SymlinkPlugin = require("../lib/SymlinkPlugin");
+
+	it("should pass on an error of the request with the real path", (t, done) => {
+		const fileSystem = Volume.fromJSON({ "/p/f.js": "" });
+		fileSystem.symlinkSync("/p/f.js", "/p/l");
+		const resolver = resolve.ResolverFactory.createResolver({
+			// @ts-expect-error for tests
+			fileSystem,
+			useSyncFileSystemCalls: true,
+		});
+		const source = resolver.ensureHook("linkSource");
+		resolver
+			.ensureHook("linkTarget")
+			.tapAsync("Fail", (request, resolveContext, callback) =>
+				callback(new Error(`failed ${request.path}`)),
+			);
+		new SymlinkPlugin("linkSource", "linkTarget").apply(resolver);
+		source.callAsync({ path: "/p/l" }, {}, (err) => {
+			assert.ok(err);
+			assert.strictEqual(err.message, "failed /p/f.js");
+			done();
+		});
+	});
+});

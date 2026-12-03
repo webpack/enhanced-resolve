@@ -99,4 +99,100 @@ describe("mainFields normalization", () => {
 		assert.throws(() => r.resolveSync({}, "/", "pkg"), /Can't resolve 'pkg'/);
 		assert.ok(steps < 1000, `took ${steps} steps`);
 	});
+
+	it("follows a nested package with equal contents on Windows paths", () => {
+		const main = JSON.stringify({ main: "./lib" });
+		const files = new Map([
+			["C:\\node_modules\\pkg\\package.json", main],
+			["C:\\node_modules\\pkg\\lib\\package.json", main],
+			["C:\\node_modules\\pkg\\lib\\lib\\index.js", ""],
+		]);
+		const directories = new Set([
+			"C:\\",
+			"C:\\node_modules",
+			"C:\\node_modules\\pkg",
+			"C:\\node_modules\\pkg\\lib",
+			"C:\\node_modules\\pkg\\lib\\lib",
+		]);
+		/**
+		 * @param {string} requested path
+		 * @returns {never} never
+		 */
+		const enoent = (requested) => {
+			const err = /** @type {NodeJS.ErrnoException} */ (
+				new Error(`ENOENT: no such file or directory, '${requested}'`)
+			);
+			err.code = "ENOENT";
+			throw err;
+		};
+		/**
+		 * @param {string} requested path
+		 * @returns {{ isFile: () => boolean, isDirectory: () => boolean }} stats
+		 */
+		const statSync = (requested) => {
+			const isFile = files.has(requested);
+			if (!isFile && !directories.has(requested)) return enoent(requested);
+			return { isFile: () => isFile, isDirectory: () => !isFile };
+		};
+		const r = ResolverFactory.createResolver({
+			fileSystem: /** @type {import("../").FileSystem} */ (
+				/** @type {unknown} */ ({
+					statSync,
+					lstatSync: statSync,
+					/**
+					 * @param {string} requested path
+					 * @returns {string} content
+					 */
+					readFileSync: (requested) => {
+						const content = files.get(requested);
+						return content === undefined ? enoent(requested) : content;
+					},
+					readdirSync: enoent,
+					readlinkSync: enoent,
+				})
+			),
+			useSyncFileSystemCalls: true,
+		});
+		assert.strictEqual(
+			r.resolveSync({}, "C:\\", "pkg"),
+			"C:\\node_modules\\pkg\\lib\\lib\\index.js",
+		);
+	});
+
+	it("does not follow a main field into a package whose path loops", () => {
+		const main = JSON.stringify({ main: "./lib" });
+		const volume = Volume.fromJSON({
+			"/node_modules/pkg/package.json": main,
+			"/node_modules/pkg/lib/package.json": main,
+			"/node_modules/pkg/lib/lib/index.js": "",
+			"/node_modules/pkg/lib/index.js": "",
+		});
+		const fileSystem = {
+			...volume,
+			statSync: volume.statSync.bind(volume),
+			readFileSync: volume.readFileSync.bind(volume),
+			readdirSync: volume.readdirSync.bind(volume),
+			/**
+			 * @param {string} requested path
+			 * @returns {string} link target
+			 */
+			readlinkSync: (requested) => {
+				// The nested package reads like a link to itself, which the OS fails
+				if (requested === "/node_modules/pkg/lib") return "lib";
+				return volume.readlinkSync(requested).toString();
+			},
+		};
+		const r = ResolverFactory.createResolver({
+			fileSystem: /** @type {import("../").FileSystem} */ (
+				/** @type {unknown} */ (fileSystem)
+			),
+			// Only the main field loop check follows links
+			symlinks: false,
+			useSyncFileSystemCalls: true,
+		});
+		assert.strictEqual(
+			r.resolveSync({}, "/", "pkg"),
+			"/node_modules/pkg/lib/index.js",
+		);
+	});
 });
