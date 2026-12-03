@@ -1842,3 +1842,34 @@ describe("importsFieldPlugin", () => {
 		});
 	});
 });
+
+describe("ImportsFieldPlugin with a throwing callback", () => {
+	it("calls the callback once when it throws", () => {
+		const resolver = ResolverFactory.createResolver({
+			fileSystem: new CachedInputFileSystem(fs, 4000),
+			useSyncFileSystemCalls: true,
+		});
+		let calls = 0;
+		assert.throws(
+			() =>
+				resolver.resolve(
+					{},
+					path.resolve(
+						__dirname,
+						"fixtures",
+						"callback-throws",
+						"node_modules",
+						"pkg",
+					),
+					"#missing",
+					{},
+					() => {
+						calls++;
+						throw new Error("callback failed");
+					},
+				),
+			/callback failed/,
+		);
+		assert.strictEqual(calls, 1);
+	});
+});

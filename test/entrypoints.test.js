@@ -174,3 +174,20 @@ describe("util/entrypoints explainSubpathsInConditions", () => {
 		assert.strictEqual(explainSubpathsInConditions(null, true), null);
 	});
 });
+
+describe("util/entrypoints explainSubpathsInConditions size", () => {
+	it("lists a few subpath keys of a large map", () => {
+		const condition = "c".repeat(1000);
+		/** @type {Record<string, string>} */
+		const subpaths = {};
+		for (let i = 0; i < 1000; i++) subpaths[`./${i}`] = `./${i}.js`;
+		const explanation = /** @type {string} */ (
+			explainSubpathsInConditions({ [condition]: subpaths }, true)
+		);
+		assert.match(
+			explanation,
+			/subpath keys \("\.\/0", "\.\/1", "\.\/2" and 997 more\)/,
+		);
+		assert.ok(explanation.length < 5000, `length was ${explanation.length}`);
+	});
+});

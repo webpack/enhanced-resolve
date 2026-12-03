@@ -571,3 +571,77 @@ describe("file: URL resolve context and request", () => {
 		});
 	});
 });
+
+describe("file: URL edge cases", () => {
+	const fixtures = path.resolve(__dirname, "fixtures");
+	const bFile = path.resolve(fixtures, "b.js");
+	const resolver = ResolverFactory.createResolver({
+		extensions: [".js"],
+		fileSystem: new CachedInputFileSystem(fs, 4000),
+	});
+	const syncResolver = ResolverFactory.createResolver({
+		extensions: [".js"],
+		fileSystem: new CachedInputFileSystem(fs, 4000),
+		useSyncFileSystemCalls: true,
+	});
+
+	it("resolveSync should accept a URL parent without a context", () => {
+		assert.strictEqual(
+			syncResolver.resolveSync(pathToFileURL(`${fixtures}/`), "./b.js"),
+			bFile,
+		);
+	});
+
+	it("resolvePromise should accept a URL parent without a context", async () => {
+		assert.strictEqual(
+			await resolver.resolvePromise(pathToFileURL(`${fixtures}/`), "./b.js"),
+			bFile,
+		);
+	});
+
+	it("should fail to resolve an invalid file: URL request", (t, done) => {
+		// The context has an index.js, which an empty request would find.
+		const context = path.resolve(fixtures, "extensions");
+		resolver.resolve({}, context, "file:///a%2Fb.js", {}, (err, result) => {
+			assert.ok(err instanceof Error, `resolved to ${result}`);
+			done();
+		});
+	});
+
+	it("should fail to resolve from an invalid file: URL parent", (t, done) => {
+		resolver.resolve({}, "file:///a%2F", "./b.js", {}, (err) => {
+			// Node's own error: Jest gives tests a separate `Error`, so no
+			// `instanceof` check.
+			assert.strictEqual(
+				/** @type {NodeJS.ErrnoException} */ (err).code,
+				"ERR_INVALID_FILE_URL_PATH",
+			);
+			done();
+		});
+	});
+
+	it("resolvePromise should reject an invalid file: URL parent", async () => {
+		await assert.rejects(
+			resolver.resolvePromise({}, new URL("file:///a%2F"), "./b.js"),
+		);
+	});
+
+	it("should call a throwing callback once for an invalid parent", () => {
+		let calls = 0;
+		assert.throws(
+			() =>
+				resolver.resolve(
+					{},
+					/** @type {string} */ (/** @type {unknown} */ (null)),
+					"./b.js",
+					{},
+					() => {
+						calls++;
+						throw new Error("callback failed");
+					},
+				),
+			/callback failed/,
+		);
+		assert.strictEqual(calls, 1);
+	});
+});

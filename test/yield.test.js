@@ -580,3 +580,37 @@ describe("should resolve all aliases", () => {
 		});
 	});
 });
+
+describe("yield with an exports field", () => {
+	it("yields the target without an error", (t, done) => {
+		const resolver = ResolverFactory.createResolver({
+			fileSystem: nodeFileSystem,
+		});
+		/** @type {string[]} */
+		const paths = [];
+		resolver.resolve(
+			{},
+			path.resolve(__dirname, "fixtures", "yield-exports-field"),
+			"pkg",
+			{
+				yield: (obj) => {
+					paths.push(/** @type {string} */ (obj.path));
+				},
+			},
+			(err) => {
+				if (err) return done(err);
+				assert.deepStrictEqual(paths, [
+					path.resolve(
+						__dirname,
+						"fixtures",
+						"yield-exports-field",
+						"node_modules",
+						"pkg",
+						"main.js",
+					),
+				]);
+				done();
+			},
+		);
+	});
+});

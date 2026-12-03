@@ -4,7 +4,7 @@ const assert = require("assert");
 const fs = require("fs");
 
 const path = require("path");
-const { ResolverFactory } = require("../");
+const { CachedInputFileSystem, ResolverFactory } = require("../");
 const { beforeEach, describe, it } = require("./_runner");
 
 const browserModule = path.join(__dirname, "fixtures", "browser-module");
@@ -205,5 +205,106 @@ describe("browserField", () => {
 				done();
 			},
 		);
+	});
+});
+
+describe("browserField with values that are not aliases", () => {
+	const fixture = path.resolve(
+		__dirname,
+		"fixtures",
+		"browser-field-invalid-values",
+	);
+	const resolver = ResolverFactory.createResolver({
+		aliasFields: ["browser"],
+		extensions: [".js"],
+		fileSystem: new CachedInputFileSystem(fs, 4000),
+	});
+
+	for (const name of ["number", "array", "object", "null"]) {
+		it(`ignores a ${name} value`, (t, done) => {
+			resolver.resolve({}, fixture, `./${name}.js`, {}, (err, result) => {
+				if (err) return done(err);
+				assert.strictEqual(result, path.join(fixture, `${name}.js`));
+				done();
+			});
+		});
+	}
+
+	it("ignores a key inherited from Object.prototype", (t, done) => {
+		resolver.resolve({}, fixture, "./constructor", {}, (err, result) => {
+			if (err) return done(err);
+			assert.strictEqual(result, path.join(fixture, "constructor.js"));
+			done();
+		});
+	});
+});
+
+describe("browserField in a project at a Windows drive root", () => {
+	// A fake filesystem: the resolver picks the path flavor from the path
+	// itself, so this runs the Windows code paths on every platform.
+	const files = new Map([
+		["C:\\package.json", JSON.stringify({ browser: { "./src/c.js": "z" } })],
+		["C:\\src\\c.js", ""],
+		["C:\\node_modules\\z\\index.js", ""],
+	]);
+	const directories = new Set([
+		"C:\\",
+		"C:\\src",
+		"C:\\node_modules",
+		"C:\\node_modules\\z",
+	]);
+	/**
+	 * @param {string} requested path
+	 * @returns {never} never
+	 */
+	const enoent = (requested) => {
+		const err = /** @type {NodeJS.ErrnoException} */ (
+			new Error(`ENOENT: no such file or directory, '${requested}'`)
+		);
+		err.code = "ENOENT";
+		throw err;
+	};
+	/**
+	 * @param {string} requested path
+	 * @returns {{ isFile: () => boolean, isDirectory: () => boolean, isSymbolicLink: () => boolean }} stats
+	 */
+	const statSync = (requested) => {
+		const isFile = files.has(requested);
+		if (!isFile && !directories.has(requested)) return enoent(requested);
+		return {
+			isFile: () => isFile,
+			isDirectory: () => !isFile,
+			isSymbolicLink: () => false,
+		};
+	};
+	const fileSystem = {
+		statSync,
+		lstatSync: statSync,
+		/**
+		 * @param {string} requested path
+		 * @returns {string} content
+		 */
+		readFileSync: (requested) => {
+			const content = files.get(requested);
+			return content === undefined ? enoent(requested) : content;
+		},
+		readdirSync: enoent,
+		readlinkSync: enoent,
+	};
+
+	it("resolves a module the field maps a file to", (t, done) => {
+		const resolver = ResolverFactory.createResolver({
+			aliasFields: ["browser"],
+			extensions: [".js"],
+			useSyncFileSystemCalls: true,
+			fileSystem: /** @type {import("../").FileSystem} */ (
+				/** @type {unknown} */ (fileSystem)
+			),
+		});
+		resolver.resolve({}, "C:\\src", "./c.js", {}, (err, result) => {
+			if (err) return done(err);
+			assert.strictEqual(result, "C:\\node_modules\\z\\index.js");
+			done();
+		});
 	});
 });

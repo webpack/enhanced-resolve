@@ -1,0 +1,9 @@
+{
+	"name": "browser-field-invalid-values",
+	"browser": {
+		"./number.js": 123,
+		"./array.js": ["./other.js"],
+		"./object.js": {},
+		"./null.js": null
+	}
+}

@@ -75,3 +75,16 @@ describe("getPathsCached", () => {
 		assert.deepStrictEqual(first.paths, second.paths);
 	});
 });
+
+describe("getPaths at a Windows drive root", () => {
+	it("returns a path with no separator as its only ancestor", () => {
+		assert.deepStrictEqual(getPaths("C:"), { paths: ["C:"], segments: ["C:"] });
+	});
+
+	it("lists a drive root once", () => {
+		assert.deepStrictEqual(getPaths("C:\\"), {
+			paths: ["C:\\"],
+			segments: [""],
+		});
+	});
+});
