@@ -1129,12 +1129,16 @@ describe("cachedInputFileSystem with joined callbacks that throw", () => {
 			calls.push("second");
 			throw new Error("second failed");
 		});
+		/** @type {unknown[]} */
+		let third = [];
 		fs.stat("/a", (err, result) => {
 			calls.push("third");
-			assert.deepStrictEqual(result, { file: "/a" });
+			third = [err, result];
 		});
 		assert.throws(() => /** @type {() => void} */ (complete)(), /first failed/);
 		assert.deepStrictEqual(calls, ["first", "second", "third"]);
+		// Checked here, since `runCallbacks` would swallow a failed assertion
+		assert.deepStrictEqual(third, [null, { file: "/a" }]);
 	});
 });
 
