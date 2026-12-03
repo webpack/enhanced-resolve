@@ -5,34 +5,8 @@ const assert = require("assert");
 const path = require("path");
 const url = require("url");
 const resolve = require("../");
+const requireFresh = require("./_requireFresh");
 const { describe, it } = require("./_runner");
-
-/**
- * Load a module again, so code it runs on load sees the current globals.
- * @param {string} id module path
- * @returns {unknown} the fresh module
- */
-const requireFresh = (id) => {
-	// jest keeps its own module registry
-	// eslint-disable-next-line jsdoc/reject-any-type
-	const { jest } = /** @type {any} */ (global);
-	let mod;
-	if (jest) {
-		jest.isolateModules(() => {
-			mod = require(id);
-		});
-		return mod;
-	}
-	const file = require.resolve(id);
-	const cached = require.cache[file];
-	delete require.cache[file];
-	try {
-		mod = require(id);
-	} finally {
-		if (cached) require.cache[file] = cached;
-	}
-	return mod;
-};
 
 const fixtures = path.join(__dirname, "fixtures");
 

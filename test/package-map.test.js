@@ -5,34 +5,8 @@ const fs = require("fs");
 const path = require("path");
 const resolve = require("../");
 const { findPackageIds, parsePackageMap } = require("../lib/util/packageMap");
+const requireFresh = require("./_requireFresh");
 const { after, describe, it } = require("./_runner");
-
-/**
- * Load a module again, so code it runs on load sees the current globals.
- * @param {string} id module path
- * @returns {unknown} the fresh module
- */
-const requireFresh = (id) => {
-	// jest keeps its own module registry
-	// eslint-disable-next-line jsdoc/reject-any-type
-	const { jest } = /** @type {any} */ (global);
-	let mod;
-	if (jest) {
-		jest.isolateModules(() => {
-			mod = require(id);
-		});
-		return mod;
-	}
-	const file = require.resolve(id);
-	const cached = require.cache[file];
-	delete require.cache[file];
-	try {
-		mod = require(id);
-	} finally {
-		if (cached) require.cache[file] = cached;
-	}
-	return mod;
-};
 
 const fixture = path.resolve(__dirname, "fixtures", "package-map");
 const configFile = path.resolve(fixture, "package-map.json");
@@ -294,18 +268,22 @@ describe("package map", () => {
 		});
 
 		it("should need an absolute config file without a working directory", () => {
-			const originalCwd = process.cwd;
+			// `lib` reads `require("process")`, which differs from the global in jest
+			// eslint-disable-next-line n/prefer-global/process
+			const nodeProcess = require("process");
+
+			const originalCwd = nodeProcess.cwd;
 			/** @type {typeof import("../lib/ResolverFactory")} */
 			let FreshFactory;
 			try {
 				// Read once when the module loads, as in a browser without `cwd`
 				// eslint-disable-next-line jsdoc/reject-any-type
-				/** @type {any} */ (process).cwd = undefined;
+				/** @type {any} */ (nodeProcess).cwd = undefined;
 				FreshFactory = /** @type {typeof import("../lib/ResolverFactory")} */ (
 					requireFresh("../lib/ResolverFactory")
 				);
 			} finally {
-				process.cwd = originalCwd;
+				nodeProcess.cwd = originalCwd;
 			}
 			assert.throws(
 				() =>
@@ -728,7 +706,10 @@ describe("package map with file system methods that use this", () => {
 	});
 });
 
-describe("package map edge cases", () => {
+// memfs takes POSIX paths here, which are not absolute file paths on Windows
+const describePosix = process.platform === "win32" ? describe.skip : describe;
+
+describePosix("package map edge cases", () => {
 	const { Volume } = require("memfs");
 	const PackageMapPlugin = require("../lib/PackageMapPlugin");
 
