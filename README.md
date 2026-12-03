@@ -832,7 +832,12 @@ class MyLibSrcPlugin {
 		resolver
 			.getHook("described-resolve")
 			.tapAsync("MyLibSrcPlugin", (request, resolveContext, callback) => {
-				if (!request.request || !request.request.startsWith("my-lib/")) {
+				if (
+					!request.request ||
+					!request.request.startsWith("my-lib/") ||
+					// The rewritten request comes back here; don't rewrite it again.
+					request.request.startsWith("my-lib/src/")
+				) {
 					return callback();
 				}
 				const newRequest = {

@@ -47,6 +47,22 @@ describe("roots", () => {
 		resolveToContext: true,
 	});
 
+	it("should apply an absolute alias to a file found in a root", () => {
+		const aliasResolver = ResolverFactory.createResolver({
+			extensions: [".js"],
+			alias: { [path.join(fixtures, "a.js")]: path.join(fixtures, "b.js") },
+			roots: [fixtures],
+			fileSystem,
+			useSyncFileSystemCalls: true,
+		});
+		for (const request of ["/a.js", "/a"]) {
+			assert.strictEqual(
+				aliasResolver.resolveSync({}, fixtures, request),
+				path.join(fixtures, "b.js"),
+			);
+		}
+	});
+
 	it("should respect roots option", (t, done) => {
 		resolver.resolve({}, fixtures, "/fixtures/b.js", {}, (err, result) => {
 			if (err) return done(err);

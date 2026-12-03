@@ -709,3 +709,91 @@ describe("alias", () => {
 		});
 	});
 });
+
+describe("alias that matches its own target", () => {
+	const fileSystem = Volume.fromJSON(
+		{
+			"/lib/dist/foo.js": "",
+			"/r/new/foo.js": "",
+			"/r/old/app/foo.js": "",
+			"/p/x1.js": "",
+			"/p/node_modules/m0/.keep": "",
+			"/p/node_modules/m1/.keep": "",
+			"/p/node_modules/m2/.keep": "",
+			"/p/node_modules/m3/.keep": "",
+			"/p/node_modules/m4/.keep": "",
+			"/p/node_modules/m5/.keep": "",
+			"/p/node_modules/m6/.keep": "",
+			"/p/node_modules/m7/.keep": "",
+			"/p/node_modules/m8/x.js": "",
+		},
+		"/",
+	);
+
+	/**
+	 * @param {import("../").ResolveOptions["alias"]} alias alias option
+	 * @param {Partial<import("../").ResolveOptions>=} options other options
+	 * @returns {import("../lib/Resolver")} resolver
+	 */
+	const create = (alias, options) =>
+		ResolverFactory.createResolver({
+			alias,
+			extensions: [".js", ".json"],
+			useSyncFileSystemCalls: true,
+			// @ts-expect-error for tests
+			fileSystem,
+			...options,
+		});
+
+	it("should treat an absolute name with a trailing slash like one without", () => {
+		assert.strictEqual(
+			create({ "/r/old/": "/r/new" }).resolveSync({}, "/", "/r/old/foo"),
+			"/r/new/foo.js",
+		);
+		assert.strictEqual(
+			create({ "/r/old/": "/r/old/app/" }).resolveSync({}, "/", "/r/old/foo"),
+			"/r/old/app/foo.js",
+		);
+	});
+
+	it("should not rewrite a wildcard target again", () => {
+		assert.strictEqual(
+			create({ "lib/*": "lib/dist/*" }, { modules: "/" }).resolveSync(
+				{},
+				"/",
+				"lib/foo",
+			),
+			"/lib/dist/foo.js",
+		);
+	});
+
+	it("should follow a chain of file aliases in linear steps", () => {
+		/** @type {Record<string, string>} */
+		const alias = {};
+		for (let i = 0; i < 8; i++) alias[`/p/node_modules/m${i}`] = `m${i + 1}`;
+		const resolver = create(alias);
+		let steps = 0;
+		resolver.hooks.resolveStep.tap("Test", () => {
+			steps++;
+		});
+		assert.strictEqual(
+			resolver.resolveSync({}, "/p", "m0/x"),
+			"/p/node_modules/m8/x.js",
+		);
+		steps = 0;
+		// Each candidate with an extension used to start a chain of its own
+		assert.throws(() => resolver.resolveSync({}, "/p", "m0/missing"));
+		assert.ok(steps < 1000, `${steps} steps`);
+	});
+
+	it("should resolve a file alias target from the directory of the name", () => {
+		assert.strictEqual(
+			create({ "/p/x0": "x1" }, { preferRelative: true }).resolveSync(
+				{},
+				"/p",
+				"x0",
+			),
+			"/p/x1.js",
+		);
+	});
+});

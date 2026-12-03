@@ -8,6 +8,7 @@ const path = require("path");
 
 const { ResolverFactory } = require("../");
 const CachedInputFileSystem = require("../lib/CachedInputFileSystem");
+const TsconfigPathsPlugin = require("../lib/TsconfigPathsPlugin");
 const { after, before, describe, it } = require("./_runner");
 
 const fileSystem = new CachedInputFileSystem(fs, 4000);
@@ -2237,6 +2238,305 @@ describe("TsconfigPathsPlugin", () => {
 				resolver.resolveSync({}, dir, "@/x"),
 				path.join(dir, "b", "x.ts"),
 			);
+		});
+	});
+
+	describe("malformed and unusual configs", () => {
+		/** @type {string} */
+		let dir;
+
+		/**
+		 * `fs.rmSync` needs Node.js 14.14, older runtimes run this suite too.
+		 * @param {string} target file or directory to remove
+		 */
+		const remove = (target) => {
+			const stats = fs.lstatSync(target);
+			if (stats.isDirectory()) {
+				for (const name of fs.readdirSync(target)) {
+					remove(path.join(target, name));
+				}
+				fs.rmdirSync(target);
+			} else {
+				fs.unlinkSync(target);
+			}
+		};
+
+		/**
+		 * @param {Record<string, unknown>} files file contents by path relative to `root`
+		 * @param {string=} root directory to write to
+		 * @returns {string} the directory
+		 */
+		const writeFiles = (files, root = fs.mkdtempSync(path.join(dir, "p-"))) => {
+			for (const name of Object.keys(files)) {
+				const file = path.join(root, name);
+				fs.mkdirSync(path.dirname(file), { recursive: true });
+				const content = files[name];
+				fs.writeFileSync(
+					file,
+					typeof content === "string" ? content : JSON.stringify(content),
+				);
+			}
+			return root;
+		};
+
+		/**
+		 * @param {string} name directory name
+		 * @returns {string} the directory in the temporary directory
+		 */
+		const inTemp = (name) => path.join(dir, name);
+
+		before(() => {
+			// The resolver returns real paths; macOS's temporary directory is a symlink
+			dir = fs.realpathSync(
+				fs.mkdtempSync(path.join(os.tmpdir(), "enhanced-resolve-tsconfig-")),
+			);
+		});
+
+		after(() => {
+			remove(dir);
+		});
+
+		/** @type {[string, unknown][]} */
+		const invalidConfigs = [
+			["paths is a number", { compilerOptions: { paths: 5 } }],
+			["paths is a string", { compilerOptions: { paths: "x" } }],
+			["a paths value is a string", { compilerOptions: { paths: { a: "b" } } }],
+			[
+				"a paths value has a number",
+				{ compilerOptions: { paths: { a: [1] } } },
+			],
+			["a paths value is null", { compilerOptions: { paths: { a: null } } }],
+			["extends is a number", { extends: 1 }],
+			["extends has a number", { extends: [1] }],
+			["extends is an object", { extends: {} }],
+			["references is a string", { references: "x" }],
+			["references has a number", { references: [1] }],
+			["a reference path is a number", { references: [{ path: 1 }] }],
+			["baseUrl is a boolean", { compilerOptions: { baseUrl: true } }],
+			["compilerOptions is a string", { compilerOptions: "x" }],
+			["the config is null", null],
+			["the config is a number", 5],
+		];
+
+		for (const [name, config] of invalidConfigs) {
+			it(`should ignore invalid values when ${name}`, (t, done) => {
+				const root = writeFiles({ "tsconfig.json": config, "a.ts": "" });
+				const resolver = ResolverFactory.createResolver({
+					fileSystem: new CachedInputFileSystem(fs, 4000),
+					extensions: [".ts"],
+					tsconfig: {
+						configFile: path.join(root, "tsconfig.json"),
+						references: "auto",
+					},
+				});
+				resolver.resolve({}, root, "./a", {}, (err, result) => {
+					if (err) return done(err);
+					assert.strictEqual(result, path.join(root, "a.ts"));
+					done();
+				});
+			});
+		}
+
+		it("should keep valid values next to invalid ones", () => {
+			const root = writeFiles({
+				"tsconfig.json": {
+					compilerOptions: { paths: { "@/*": ["./src/*", 1], bad: "x" } },
+				},
+				"src/x.ts": "",
+			});
+			const resolver = ResolverFactory.createResolver({
+				fileSystem: new CachedInputFileSystem(fs, 4000),
+				extensions: [".ts"],
+				tsconfig: path.join(root, "tsconfig.json"),
+				useSyncFileSystemCalls: true,
+			});
+			assert.strictEqual(
+				resolver.resolveSync({}, root, "@/x"),
+				path.join(root, "src", "x.ts"),
+			);
+		});
+
+		for (const useSyncFileSystemCalls of [false, true]) {
+			it(`should extend a package in a directory with "#" (${useSyncFileSystemCalls ? "sync" : "async"})`, (t, done) => {
+				const root = writeFiles(
+					{
+						"node_modules/base-cfg/package.json": { name: "base-cfg" },
+						"node_modules/base-cfg/tsconfig.json": {
+							compilerOptions: {
+								// eslint-disable-next-line no-template-curly-in-string
+								paths: { "@lib/*": ["${configDir}/src/lib/*"] },
+							},
+						},
+						"tsconfig.json": { extends: "base-cfg" },
+						"src/lib/x.ts": "",
+					},
+					inTemp(`p#${useSyncFileSystemCalls ? "sync" : "async"}`),
+				);
+				const resolver = ResolverFactory.createResolver({
+					fileSystem: new CachedInputFileSystem(fs, 4000),
+					extensions: [".ts"],
+					tsconfig: path.join(root, "tsconfig.json"),
+					useSyncFileSystemCalls,
+				});
+				resolver.resolve(
+					{},
+					path.join(root, "src"),
+					"@lib/x",
+					{},
+					(err, result) => {
+						if (err) return done(err);
+						assert.strictEqual(
+							result,
+							path.join(root, "src", "lib", "x.ts").replace(/#/g, "\0#"),
+						);
+						done();
+					},
+				);
+			});
+		}
+
+		it("should look for modules in baseUrl once, not once per ancestor", (t, done) => {
+			const root = writeFiles({
+				"tsconfig.json": { compilerOptions: { baseUrl: "." } },
+				"a/b/c/d/.keep": "",
+			});
+			const resolver = ResolverFactory.createResolver({
+				fileSystem: new CachedInputFileSystem(fs, 4000),
+				extensions: [".ts"],
+				tsconfig: path.join(root, "tsconfig.json"),
+			});
+			/** @type {string[]} */
+			const messages = [];
+			resolver.resolve(
+				{},
+				path.join(root, "a", "b", "c", "d"),
+				"missing",
+				{ log: (message) => messages.push(message) },
+				(err) => {
+					if (!err) return done(new Error("expected an error"));
+					const lookups = messages.filter(
+						(message) => message.trim() === `looking for modules in ${root}`,
+					);
+					assert.strictEqual(lookups.length, 1);
+					done();
+				},
+			);
+		});
+
+		it("should build the paths map once while extended and referenced configs are unchanged", () => {
+			const root = writeFiles({
+				"tsconfig.json": {
+					extends: "./base.json",
+					references: [{ path: "./ref" }],
+				},
+				"base.json": { compilerOptions: { paths: { "@/*": ["./a/*"] } } },
+				"ref/tsconfig.json": {
+					compilerOptions: { paths: { "~/*": ["./x/*"] } },
+				},
+				"ref/x/y.ts": "",
+				"ref/z/y.ts": "",
+				"a/x.ts": "",
+			});
+			const cachedFileSystem = new CachedInputFileSystem(fs, 60000);
+			const resolver = ResolverFactory.createResolver({
+				fileSystem: cachedFileSystem,
+				extensions: [".ts"],
+				tsconfig: {
+					configFile: path.join(root, "tsconfig.json"),
+					references: "auto",
+				},
+				useSyncFileSystemCalls: true,
+			});
+			const build = TsconfigPathsPlugin.prototype._buildTsconfigPathsMap;
+			let builds = 0;
+			TsconfigPathsPlugin.prototype._buildTsconfigPathsMap =
+				function _buildTsconfigPathsMap(...args) {
+					builds++;
+					return build.apply(this, args);
+				};
+			try {
+				for (let i = 0; i < 3; i++) {
+					assert.strictEqual(
+						resolver.resolveSync({}, root, "@/x"),
+						path.join(root, "a", "x.ts"),
+					);
+				}
+				assert.strictEqual(builds, 1);
+				const ref = path.join(root, "ref");
+				assert.strictEqual(
+					resolver.resolveSync({}, ref, "~/y"),
+					path.join(ref, "x", "y.ts"),
+				);
+				assert.strictEqual(builds, 1);
+
+				writeFiles(
+					{
+						"tsconfig.json": {
+							compilerOptions: { paths: { "~/*": ["./z/*"] } },
+						},
+					},
+					ref,
+				);
+				cachedFileSystem.purge(path.join(ref, "tsconfig.json"));
+				assert.strictEqual(
+					resolver.resolveSync({}, ref, "~/y"),
+					path.join(ref, "z", "y.ts"),
+				);
+				assert.strictEqual(builds, 2);
+			} finally {
+				TsconfigPathsPlugin.prototype._buildTsconfigPathsMap = build;
+			}
+		});
+
+		it("should load a project reached through two symlinks once", (t, done) => {
+			const root = writeFiles({
+				"tsconfig.json": {
+					compilerOptions: { paths: { "@root/*": ["./*"] } },
+					references: [{ path: "./a" }, { path: "./b" }],
+				},
+				"x.ts": "",
+				"project/tsconfig.json": {
+					compilerOptions: { paths: { "@project/*": ["./*"] } },
+					// A cycle back to the root project
+					references: [{ path: ".." }],
+				},
+			});
+			for (const name of ["a", "b"]) {
+				fs.symlinkSync(
+					path.join(root, "project"),
+					path.join(root, name),
+					"junction",
+				);
+			}
+			const load = TsconfigPathsPlugin.prototype._loadTsconfig;
+			/** @type {string[]} */
+			const loaded = [];
+			TsconfigPathsPlugin.prototype._loadTsconfig = function _loadTsconfig(
+				resolver,
+				configFilePath,
+				...args
+			) {
+				loaded.push(configFilePath);
+				return load.call(this, resolver, configFilePath, ...args);
+			};
+			const resolver = ResolverFactory.createResolver({
+				fileSystem: new CachedInputFileSystem(fs, 4000),
+				extensions: [".ts"],
+				tsconfig: {
+					configFile: path.join(root, "tsconfig.json"),
+					references: "auto",
+				},
+			});
+			resolver.resolve({}, root, "./x", {}, (err, result) => {
+				TsconfigPathsPlugin.prototype._loadTsconfig = load;
+				if (err) return done(err);
+				assert.strictEqual(result, path.join(root, "x.ts"));
+				assert.deepStrictEqual(loaded.sort(), [
+					path.join(root, "project", "tsconfig.json"),
+					path.join(root, "tsconfig.json"),
+				]);
+				done();
+			});
 		});
 	});
 });

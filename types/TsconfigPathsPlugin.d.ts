@@ -15,13 +15,14 @@ declare class TsconfigPathsPlugin {
 	/**
 	 * Paths maps by the parsed tsconfig.json they were built from; a cached
 	 * file system hands back the same object until the file changes.
-	 * @type {WeakMap<JsonObject, { configPath: string, map: TsconfigPathsMap }>}
+	 * @type {WeakMap<JsonObject, { configPath: string, map: TsconfigPathsMap, files: [string, unknown][] }>}
 	 */
 	_pathsMapCache: WeakMap<
 		JsonObject,
 		{
 			configPath: string;
 			map: TsconfigPathsMap;
+			files: [string, unknown][];
 		}
 	>;
 	/**
@@ -71,11 +72,11 @@ declare class TsconfigPathsPlugin {
 	): void;
 	/**
 	 * Build the TsconfigPathsMap of a tsconfig.json, with its referenced projects.
-	 * A map built from one file alone is cacheable by that file's parsed object.
+	 * Also passes what every other file it read parsed to, for the cache.
 	 * @param {Resolver} resolver the resolver
 	 * @param {string} absTsconfigPath absolute path to tsconfig.json
 	 * @param {JsonObject} parsed the parsed tsconfig.json
-	 * @param {(err: Error | null, result?: TsconfigPathsMap, cacheable?: boolean) => void} callback the callback
+	 * @param {(err: Error | null, result?: TsconfigPathsMap, files?: [string, unknown][]) => void} callback the callback
 	 * @returns {void}
 	 */
 	_buildTsconfigPathsMap(
@@ -85,7 +86,7 @@ declare class TsconfigPathsPlugin {
 		callback: (
 			err: Error | null,
 			result?: TsconfigPathsMap,
-			cacheable?: boolean,
+			files?: [string, unknown][],
 		) => void,
 	): void;
 	/**
