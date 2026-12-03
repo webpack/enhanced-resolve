@@ -150,4 +150,16 @@ describe("plugins", () => {
 			"/node_modules/my-lib/src/foo.js",
 		);
 	});
+
+	it("should join a relative request once with preferRelative and preferAbsolute", () => {
+		const resolver = ResolverFactory.createResolver({
+			fileSystem: require("fs"),
+			preferRelative: true,
+			preferAbsolute: true,
+		});
+		const joins = resolver
+			.getHook("normal-resolve")
+			.taps.filter((tap) => tap.name === "JoinRequestPlugin");
+		assert.strictEqual(joins.length, 1);
+	});
 });

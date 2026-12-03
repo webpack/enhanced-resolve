@@ -71,4 +71,33 @@ describe("recursion detection", () => {
 			},
 		);
 	});
+
+	describe("with a cycle that keeps changing the request", () => {
+		// `a` -> `x/a` -> `a/a` -> `x/a/a` -> ... never repeats a stack entry
+		const createResolver = (useSyncFileSystemCalls) =>
+			ResolverFactory.createResolver({
+				fileSystem: nodeFileSystem,
+				useSyncFileSystemCalls,
+				alias: { a: "x/a", x: "a" },
+			});
+
+		it("should fail with a recursion error", (t, done) => {
+			createResolver(false).resolve({}, fixtures, "a", {}, (err) => {
+				assert.ok(err);
+				assert.match(err.message, /Recursion in resolving \(more than 256/);
+				assert.strictEqual(
+					/** @type {Error & { recursion?: boolean }} */ (err).recursion,
+					true,
+				);
+				done();
+			});
+		});
+
+		it("should fail with a recursion error sync", () => {
+			assert.throws(
+				() => createResolver(true).resolveSync({}, fixtures, "a"),
+				/Recursion in resolving \(more than 256/,
+			);
+		});
+	});
 });

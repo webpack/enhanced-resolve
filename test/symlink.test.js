@@ -5,6 +5,7 @@ const fs = require("fs");
 
 const { platform } = require("os");
 const path = require("path");
+const { Volume } = require("memfs");
 const resolve = require("../");
 const { afterEach, beforeEach, describe, it } = require("./_runner");
 
@@ -307,9 +308,164 @@ describe("symlink", () => {
 				);
 			});
 		});
+
+		describe("with a link target that goes up through another symlink", () => {
+			// One directory per case: the default resolver caches the file system
+			const root = path.join(__dirname, "temp-up-symlinks");
+			/** @type {[string, string, string, string[], string[], [string, string][]][]} */
+			const cases = [
+				// name, request, expected, dirs, files, links (link -> target)
+				[
+					"a target that leaves a linked directory",
+					"l/f.js",
+					"a/f.js",
+					["a/c"],
+					["f.js", "a/f.js"],
+					[
+						["l0", "a/c"],
+						["l", "l0/.."],
+					],
+				],
+				[
+					"a file target that leaves a linked directory",
+					"l",
+					"deep/f.js",
+					["deep/er"],
+					["f.js", "deep/f.js"],
+					[
+						["s", "deep/er"],
+						["l", "s/../f.js"],
+					],
+				],
+				[
+					"a target in a linked directory",
+					"e/l",
+					"x/y/f.js",
+					["a/b", "x/y/z"],
+					["x/y/f.js", "a/f.js"],
+					[
+						["a/b/s", "../../x/y/z"],
+						["a/b/l", "s/../f.js"],
+						["e", "a/b"],
+					],
+				],
+				[
+					"an absolute target followed by a link that goes up",
+					"l",
+					"deep/f.js",
+					["deep/er"],
+					["f.js", "deep/f.js"],
+					[
+						["s", "<root>/deep/er"],
+						["l", "s/../f.js"],
+					],
+				],
+				[
+					"a target that would re-enter itself if joined lexically",
+					"a/f.js",
+					"x/a/b/f.js",
+					["x/y", "x/a/b"],
+					["x/a/b/f.js"],
+					[
+						["s", "x/y"],
+						["a", "s/../a/b"],
+					],
+				],
+			];
+
+			for (const [
+				i,
+				[name, request, expected, dirs, files, links],
+			] of cases.entries()) {
+				const upPath = path.join(root, String(i));
+				describe(name, () => {
+					beforeEach(() => {
+						fs.mkdirSync(upPath, { recursive: true });
+						for (const dir of dirs) {
+							fs.mkdirSync(path.join(upPath, dir), { recursive: true });
+						}
+						for (const file of files) {
+							fs.writeFileSync(path.join(upPath, file), "");
+						}
+						for (const [link, target] of links) {
+							fs.symlinkSync(
+								target.replace("<root>", upPath),
+								path.join(upPath, link),
+							);
+						}
+					});
+
+					afterEach(() => {
+						fs.rmSync(root, { recursive: true, force: true });
+					});
+
+					it("should resolve like the file system", (t, done) => {
+						resolve(upPath, `./${request}`, (err, filename) => {
+							if (err) return done(err);
+							assert.strictEqual(filename, path.join(upPath, expected));
+							done();
+						});
+					});
+
+					it("should resolve like the file system sync", () => {
+						assert.strictEqual(
+							resolve.sync(upPath, `./${request}`),
+							path.join(upPath, expected),
+						);
+					});
+				});
+			}
+		});
+
+		describe("with a main field pointing at a link to its own package", () => {
+			const selfPath = path.join(__dirname, "temp-self-symlink");
+			const pkgPath = path.join(selfPath, "node_modules", "pkg");
+
+			beforeEach(() => {
+				fs.mkdirSync(pkgPath, { recursive: true });
+				fs.writeFileSync(
+					path.join(pkgPath, "package.json"),
+					JSON.stringify({ module: "./self", main: "./self" }),
+				);
+				fs.symlinkSync(".", path.join(pkgPath, "self"));
+			});
+
+			afterEach(() => {
+				fs.rmSync(selfPath, { recursive: true, force: true });
+			});
+
+			it("should fail instead of growing the path", (t, done) => {
+				const resolver = resolve.create({
+					mainFields: ["module", "main"],
+				});
+				resolver(selfPath, "pkg", (err) => {
+					assert.ok(err);
+					assert.match(err.message, /Recursion in resolving/);
+					done();
+				});
+			});
+		});
 	} else {
 		it("cannot test symlinks because we have no permission to create them", () => {
 			// Nothing
 		});
 	}
+});
+
+describe("symlink loop", () => {
+	it("should fail a link that goes up through itself", () => {
+		// memfs joins `l/../f.js` lexically, so `stat` finds the file; the OS
+		// reports ELOOP for it
+		const fileSystem = Volume.fromJSON({ "/p/f.js": "" });
+		fileSystem.symlinkSync("l/../f.js", "/p/l");
+		const resolver = resolve.ResolverFactory.createResolver({
+			// @ts-expect-error for tests
+			fileSystem,
+			useSyncFileSystemCalls: true,
+		});
+		assert.throws(
+			() => resolver.resolveSync({}, "/p", "./l"),
+			/Can't resolve '\.\/l'/,
+		);
+	});
 });

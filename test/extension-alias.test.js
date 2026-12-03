@@ -4,6 +4,7 @@ const assert = require("assert");
 const fs = require("fs");
 
 const path = require("path");
+const { Volume } = require("memfs");
 
 const CachedInputFileSystem = require("../lib/CachedInputFileSystem");
 const ResolverFactory = require("../lib/ResolverFactory");
@@ -271,5 +272,29 @@ describe("extension-alias", () => {
 				done();
 			});
 		});
+	});
+
+	it("should fail an alias cycle in linear time", () => {
+		// Each hop forks into `.ts` and `.js`, and both forks reach the cycle
+		/** @type {Record<string, string>} */
+		const alias = {};
+		for (let i = 0; i < 16; i++) {
+			alias[`/p/x${i}.ts`] = `/p/./x${(i + 1) % 16}.js`;
+			alias[`/p/x${i}.js`] = `/p/./x${(i + 1) % 16}.js`;
+		}
+		const cycleResolver = ResolverFactory.createResolver({
+			// @ts-expect-error for tests
+			fileSystem: Volume.fromJSON({ "/p/package.json": "{}" }),
+			useSyncFileSystemCalls: true,
+			alias,
+			extensionAlias: { ".js": [".ts", ".js"] },
+		});
+		let steps = 0;
+		cycleResolver.hooks.resolveStep.tap("Count", () => steps++);
+		assert.throws(
+			() => cycleResolver.resolveSync({}, "/p", "./x0.js"),
+			/Recursion in resolving/,
+		);
+		assert.ok(steps < 1000, `took ${steps} steps`);
 	});
 });
