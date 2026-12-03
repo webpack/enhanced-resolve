@@ -5,10 +5,26 @@ const fs = require("fs");
 
 const { platform } = require("os");
 const path = require("path");
+const { Volume } = require("memfs");
 const resolve = require("../");
 const { afterEach, beforeEach, describe, it } = require("./_runner");
 
 const tempPath = path.join(__dirname, "temp");
+
+/**
+ * `fs.rmSync` needs Node.js 14.14, older runtimes run this suite too.
+ * @param {string} target file or directory to remove
+ */
+const remove = (target) => {
+	if (fs.lstatSync(target).isDirectory()) {
+		for (const name of fs.readdirSync(target)) {
+			remove(path.join(target, name));
+		}
+		fs.rmdirSync(target);
+	} else {
+		fs.unlinkSync(target);
+	}
+};
 
 describe("symlink", () => {
 	let isAdmin = true;
@@ -307,9 +323,219 @@ describe("symlink", () => {
 				);
 			});
 		});
+
+		// Windows joins `..` in a link target lexically, POSIX follows the link
+		describe("with a link target that goes up through another symlink", () => {
+			// One directory per case: the default resolver caches the file system
+			const root = path.join(__dirname, "temp-up-symlinks");
+			/** @type {[string, string, string, string[], string[], [string, string][]][]} */
+			const cases = [
+				// name, request, expected, dirs, files, links (link -> target)
+				[
+					"a target that leaves a linked directory",
+					"l/f.js",
+					"a/f.js",
+					["a/c"],
+					["f.js", "a/f.js"],
+					[
+						["l0", "a/c"],
+						["l", "l0/.."],
+					],
+				],
+				[
+					"a file target that leaves a linked directory",
+					"l",
+					"deep/f.js",
+					["deep/er"],
+					["f.js", "deep/f.js"],
+					[
+						["s", "deep/er"],
+						["l", "s/../f.js"],
+					],
+				],
+				[
+					"a target in a linked directory",
+					"e/l",
+					"x/y/f.js",
+					["a/b", "x/y/z"],
+					["x/y/f.js", "a/f.js"],
+					[
+						["a/b/s", "../../x/y/z"],
+						["a/b/l", "s/../f.js"],
+						["e", "a/b"],
+					],
+				],
+				[
+					"an absolute target followed by a link that goes up",
+					"l",
+					"deep/f.js",
+					["deep/er"],
+					["f.js", "deep/f.js"],
+					[
+						["s", "<root>/deep/er"],
+						["l", "s/../f.js"],
+					],
+				],
+				[
+					"a target that would re-enter itself if joined lexically",
+					"a/f.js",
+					"x/a/b/f.js",
+					["x/y", "x/a/b"],
+					["x/a/b/f.js"],
+					[
+						["s", "x/y"],
+						["a", "s/../a/b"],
+					],
+				],
+			];
+
+			if (isWindows) return;
+
+			for (const [
+				i,
+				[name, request, expected, dirs, files, links],
+			] of cases.entries()) {
+				const upPath = path.join(root, String(i));
+				describe(name, () => {
+					beforeEach(() => {
+						fs.mkdirSync(upPath, { recursive: true });
+						for (const dir of dirs) {
+							fs.mkdirSync(path.join(upPath, dir), { recursive: true });
+						}
+						for (const file of files) {
+							fs.writeFileSync(path.join(upPath, file), "");
+						}
+						for (const [link, target] of links) {
+							fs.symlinkSync(
+								target.replace("<root>", upPath),
+								path.join(upPath, link),
+							);
+						}
+					});
+
+					afterEach(() => {
+						remove(root);
+					});
+
+					it("should resolve like the file system", (t, done) => {
+						resolve(upPath, `./${request}`, (err, filename) => {
+							if (err) return done(err);
+							assert.strictEqual(filename, path.join(upPath, expected));
+							done();
+						});
+					});
+
+					it("should resolve like the file system sync", () => {
+						assert.strictEqual(
+							resolve.sync(upPath, `./${request}`),
+							path.join(upPath, expected),
+						);
+					});
+				});
+			}
+		});
+
+		describe("with a main field pointing at a link to its own package", () => {
+			const selfPath = path.join(__dirname, "temp-self-symlink");
+			const pkgPath = path.join(selfPath, "node_modules", "pkg");
+
+			beforeEach(() => {
+				fs.mkdirSync(pkgPath, { recursive: true });
+				fs.writeFileSync(
+					path.join(pkgPath, "package.json"),
+					JSON.stringify({ module: "./self", main: "./self" }),
+				);
+				fs.symlinkSync(".", path.join(pkgPath, "self"));
+			});
+
+			afterEach(() => {
+				remove(selfPath);
+			});
+
+			it("should fail without following the link again", (t, done) => {
+				const resolver = resolve.create({
+					mainFields: ["module", "main"],
+				});
+				resolver(selfPath, "pkg", (err) => {
+					assert.ok(err);
+					assert.ok(/Can't resolve 'pkg'/.test(err.message), err.message);
+					done();
+				});
+			});
+		});
 	} else {
 		it("cannot test symlinks because we have no permission to create them", () => {
 			// Nothing
 		});
 	}
+});
+
+describe("symlink loop", () => {
+	it("should fail a link that goes up through itself", () => {
+		// memfs joins `l/../f.js` lexically, so `stat` finds the file; the OS
+		// reports ELOOP for it
+		const fileSystem = Volume.fromJSON({ "/p/f.js": "" });
+		fileSystem.symlinkSync("l/../f.js", "/p/l");
+		const resolver = resolve.ResolverFactory.createResolver({
+			// @ts-expect-error for tests
+			fileSystem,
+			useSyncFileSystemCalls: true,
+		});
+		assert.throws(
+			() => resolver.resolveSync({}, "/p", "./l"),
+			/Can't resolve '\.\/l'/,
+		);
+	});
+});
+
+describe("symlink target with a parent segment", () => {
+	it("should record the links it follows as file dependencies", (t, done) => {
+		// memfs joins `s/../f.js` lexically, so `/p/f.js` must exist to find `l`
+		const fileSystem = Volume.fromJSON({
+			"/p/x/y/.keep": "",
+			"/p/x/f.js": "",
+			"/p/f.js": "",
+		});
+		fileSystem.symlinkSync("x/y", "/p/s");
+		fileSystem.symlinkSync("s/../f.js", "/p/l");
+		// memfs 3 (the legacy Node.js jobs) stores link targets as absolute paths
+		if (fileSystem.readlinkSync("/p/l") !== "s/../f.js") return done();
+		const resolver = resolve.ResolverFactory.createResolver({
+			// @ts-expect-error for tests
+			fileSystem,
+		});
+		const fileDependencies = new Set();
+		resolver.resolve({}, "/p", "./l", { fileDependencies }, (err, result) => {
+			if (err) return done(err);
+			assert.strictEqual(result, "/p/x/f.js");
+			assert.ok(fileDependencies.has("/p/s"));
+			done();
+		});
+	});
+
+	it("should keep a backslash in a POSIX link target", () => {
+		if (process.platform === "win32") return;
+		const fileSystem = Volume.fromJSON({ "/p/a\\b/.keep": "", "/p/f.js": "" });
+		fileSystem.symlinkSync("a\\b/../f.js", "/p/l");
+		if (fileSystem.readlinkSync("/p/l") !== "a\\b/../f.js") return;
+		const resolver = resolve.ResolverFactory.createResolver({
+			// @ts-expect-error for tests
+			fileSystem,
+			useSyncFileSystemCalls: true,
+		});
+		assert.strictEqual(resolver.resolveSync({}, "/p", "./l"), "/p/f.js");
+	});
+
+	it("should keep a POSIX name that looks like a drive", () => {
+		if (process.platform === "win32") return;
+		const fileSystem = Volume.fromJSON({ "/p/C:/.keep": "", "/p/f.js": "" });
+		fileSystem.symlinkSync("./C:/../f.js", "/p/l");
+		if (fileSystem.readlinkSync("/p/l") !== "./C:/../f.js") return;
+		const resolver = resolve.ResolverFactory.createResolver({
+			// @ts-expect-error for tests
+			fileSystem,
+			useSyncFileSystemCalls: true,
+		});
+		assert.strictEqual(resolver.resolveSync({}, "/p", "./l"), "/p/f.js");
+	});
 });

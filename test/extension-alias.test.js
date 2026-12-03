@@ -4,6 +4,7 @@ const assert = require("assert");
 const fs = require("fs");
 
 const path = require("path");
+const { Volume } = require("memfs");
 
 const CachedInputFileSystem = require("../lib/CachedInputFileSystem");
 const ResolverFactory = require("../lib/ResolverFactory");
@@ -271,5 +272,19 @@ describe("extension-alias", () => {
 				done();
 			});
 		});
+	});
+
+	it("should try the next alias after a cycle in an earlier one", () => {
+		const cycleResolver = ResolverFactory.createResolver({
+			// @ts-expect-error for tests
+			fileSystem: Volume.fromJSON({ "/p/package.json": "{}", "/p/foo.js": "" }),
+			useSyncFileSystemCalls: true,
+			alias: { "/p/foo.ts": "/p/loop.ts", "/p/loop.ts": "/p/foo.ts" },
+			extensionAlias: { ".js": [".ts", ".js"] },
+		});
+		assert.strictEqual(
+			cycleResolver.resolveSync({}, "/p", "./foo.js"),
+			"/p/foo.js",
+		);
 	});
 });

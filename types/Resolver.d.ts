@@ -586,6 +586,8 @@ declare class StackEntry {
 	 * @type {Set<string> | undefined}
 	 */
 	preSeeded: Set<string> | undefined;
+	/** @type {number} */
+	depth: number;
 	/**
 	 * Walk the linked list looking for an entry with the same request shape.
 	 * Set-compatible: callers that used `stack.has(entry)` keep working.
