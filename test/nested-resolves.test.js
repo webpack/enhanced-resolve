@@ -48,6 +48,27 @@ describe("nested resolves", () => {
 		});
 	});
 
+	it("should not overflow the stack with chained deep resolves", (t, done) => {
+		/** @type {Record<string, string>} */
+		const alias = {};
+		for (let i = 0; i < 40; i++) alias[`a${i}`] = `a${i + 1}`;
+		alias.a40 = "./a.js";
+		const resolver = ResolverFactory.createResolver({
+			fileSystem: new CachedInputFileSystem(fs, 4000),
+			useSyncFileSystemCalls: true,
+			alias,
+		});
+		const next = (i) => {
+			if (i === 200) return done();
+			resolver.resolve({}, fixtures, "a0", {}, (err, result) => {
+				if (err) return done(err);
+				assert.strictEqual(result, expected);
+				next(i + 1);
+			});
+		};
+		next(0);
+	});
+
 	it("should keep a sync resolve synchronous", () => {
 		const resolver = ResolverFactory.createResolver({
 			fileSystem: new CachedInputFileSystem(fs, 4000),

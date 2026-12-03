@@ -875,7 +875,7 @@ Each step of a resolve runs inside the previous one, so a resolve uses call stac
 
 - A resolve that takes more than 256 steps fails with a `Recursion in resolving` error, like a cycle does. An alias hop takes about 4 steps, so this allows about 60 chained aliases.
 - `resolveSync` and resolves with `useSyncFileSystemCalls` run the whole resolve on one stack. Even a resolve that hits the 256-step limit uses about a third of the default Node.js stack.
-- The callback of an async `resolve` runs synchronously with `useSyncFileSystemCalls`, and on an `unsafeCache` hit with `descriptionFiles: []`. A resolve started inside such a callback runs on the same stack, so after 8 nested resolves the next one waits for `process.nextTick`. Chains of resolves started from callbacks do not overflow the stack; `resolveSync` never waits.
+- The callback of an async `resolve` runs synchronously with `useSyncFileSystemCalls`, and on an `unsafeCache` hit with `descriptionFiles: []`. A resolve started inside such a callback runs on the same stack, so the next one waits for `process.nextTick` once 8 resolves, or 128 steps of resolves, are on the stack. Chains of resolves started from callbacks do not overflow the stack; `resolveSync` never waits.
 
 ## Escaping
 
