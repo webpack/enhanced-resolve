@@ -2488,6 +2488,24 @@ describe("TsconfigPathsPlugin", () => {
 			}
 		});
 
+		it('should keep a valid "__proto__" paths key next to an invalid one', () => {
+			const root = writeFiles({
+				"tsconfig.json":
+					'{"compilerOptions":{"paths":{"__proto__":["./a/x"],"bad":false}}}',
+				"a/x.ts": "",
+			});
+			const resolver = ResolverFactory.createResolver({
+				fileSystem: new CachedInputFileSystem(fs, 4000),
+				extensions: [".ts"],
+				tsconfig: path.join(root, "tsconfig.json"),
+				useSyncFileSystemCalls: true,
+			});
+			assert.strictEqual(
+				resolver.resolveSync({}, root, "__proto__"),
+				path.join(root, "a", "x.ts"),
+			);
+		});
+
 		it("should keep inherited paths when only the child's baseUrl is invalid", () => {
 			const root = writeFiles({
 				"tsconfig.json": {
@@ -2709,6 +2727,47 @@ describe("TsconfigPathsPlugin", () => {
 					done();
 				});
 			});
+		});
+
+		it("should map references behind nested symlinks whatever order they load in", () => {
+			const root = writeFiles({
+				"tsconfig.json": {
+					references: [{ path: "./project/childLink" }, { path: "./link" }],
+				},
+				"project/tsconfig.json": {
+					compilerOptions: { paths: { "~/*": ["./x/*"] } },
+					references: [{ path: "./childLink" }],
+				},
+				"project/x/y.ts": "",
+				"child/tsconfig.json": {
+					compilerOptions: { paths: { "~/*": ["./c/*"] } },
+				},
+				"child/c/y.ts": "",
+			});
+			fs.symlinkSync(
+				path.join(root, "child"),
+				path.join(root, "project", "childLink"),
+				"junction",
+			);
+			fs.symlinkSync(
+				path.join(root, "project"),
+				path.join(root, "link"),
+				"junction",
+			);
+			const resolver = ResolverFactory.createResolver({
+				fileSystem: new CachedInputFileSystem(fs, 4000),
+				extensions: [".ts"],
+				symlinks: false,
+				tsconfig: {
+					configFile: path.join(root, "tsconfig.json"),
+					references: "auto",
+				},
+				useSyncFileSystemCalls: true,
+			});
+			assert.strictEqual(
+				resolver.resolveSync({}, path.join(root, "link", "childLink"), "~/y"),
+				path.join(root, "child", "c", "y.ts"),
+			);
 		});
 
 		it("should rebuild the paths map when a reference symlink moves", () => {
