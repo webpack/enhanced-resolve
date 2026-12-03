@@ -99,4 +99,55 @@ describe("plugins", () => {
 		});
 		assert.strictEqual(seenResolver, r);
 	});
+
+	it("should run the custom plugin example from the README", () => {
+		const { Volume } = require("memfs");
+
+		class MyLibSrcPlugin {
+			/**
+			 * @param {import("../lib/Resolver")} resolver resolver
+			 */
+			apply(resolver) {
+				const target = resolver.ensureHook("resolve");
+				resolver
+					.getHook("described-resolve")
+					.tapAsync("MyLibSrcPlugin", (request, resolveContext, callback) => {
+						if (
+							!request.request ||
+							!request.request.startsWith("my-lib/") ||
+							// The rewritten request comes back here; don't rewrite it again.
+							request.request.startsWith("my-lib/src/")
+						) {
+							return callback();
+						}
+						const newRequest = {
+							...request,
+							request: request.request.replace(/^my-lib\//, "my-lib/src/"),
+						};
+						resolver.doResolve(
+							target,
+							newRequest,
+							"rewrote my-lib → my-lib/src",
+							resolveContext,
+							callback,
+						);
+					});
+			}
+		}
+
+		const myResolver = ResolverFactory.createResolver({
+			// @ts-expect-error for tests
+			fileSystem: Volume.fromJSON(
+				{ "/node_modules/my-lib/src/foo.js": "" },
+				"/",
+			),
+			useSyncFileSystemCalls: true,
+			extensions: [".js", ".json"],
+			plugins: [new MyLibSrcPlugin()],
+		});
+		assert.strictEqual(
+			myResolver.resolveSync({}, "/", "my-lib/foo"),
+			"/node_modules/my-lib/src/foo.js",
+		);
+	});
 });
