@@ -487,3 +487,39 @@ describe("symlink loop", () => {
 		);
 	});
 });
+
+describe("symlink target with a parent segment", () => {
+	it("should record the links it follows as file dependencies", (t, done) => {
+		// memfs joins `s/../f.js` lexically, so `/p/f.js` must exist to find `l`
+		const fileSystem = Volume.fromJSON({
+			"/p/x/y/.keep": "",
+			"/p/x/f.js": "",
+			"/p/f.js": "",
+		});
+		fileSystem.symlinkSync("x/y", "/p/s");
+		fileSystem.symlinkSync("s/../f.js", "/p/l");
+		const resolver = resolve.ResolverFactory.createResolver({
+			// @ts-expect-error for tests
+			fileSystem,
+		});
+		const fileDependencies = new Set();
+		resolver.resolve({}, "/p", "./l", { fileDependencies }, (err, result) => {
+			if (err) return done(err);
+			assert.strictEqual(result, "/p/x/f.js");
+			assert.ok(fileDependencies.has("/p/s"));
+			done();
+		});
+	});
+
+	it("should keep a backslash in a POSIX link target", () => {
+		if (process.platform === "win32") return;
+		const fileSystem = Volume.fromJSON({ "/p/a\\b/.keep": "", "/p/f.js": "" });
+		fileSystem.symlinkSync("a\\b/../f.js", "/p/l");
+		const resolver = resolve.ResolverFactory.createResolver({
+			// @ts-expect-error for tests
+			fileSystem,
+			useSyncFileSystemCalls: true,
+		});
+		assert.strictEqual(resolver.resolveSync({}, "/p", "./l"), "/p/f.js");
+	});
+});

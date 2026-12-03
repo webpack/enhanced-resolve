@@ -66,4 +66,37 @@ describe("mainFields normalization", () => {
 			"/node_modules/pkg/dist/main.js",
 		);
 	});
+
+	it("follows a nested package whose description file equals its parent's", () => {
+		const main = JSON.stringify({ main: "./lib" });
+		const r = ResolverFactory.createResolver({
+			// @ts-expect-error for tests
+			fileSystem: Volume.fromJSON({
+				"/node_modules/pkg/package.json": main,
+				"/node_modules/pkg/lib/package.json": main,
+				"/node_modules/pkg/lib/lib/index.js": "",
+			}),
+			useSyncFileSystemCalls: true,
+		});
+		assert.strictEqual(
+			r.resolveSync({}, "/", "pkg"),
+			"/node_modules/pkg/lib/lib/index.js",
+		);
+	});
+
+	it("does not follow a main field through a link to its own package", () => {
+		const fileSystem = Volume.fromJSON({
+			"/node_modules/pkg/package.json": JSON.stringify({ main: "./self" }),
+		});
+		fileSystem.symlinkSync(".", "/node_modules/pkg/self");
+		const r = ResolverFactory.createResolver({
+			// @ts-expect-error for tests
+			fileSystem,
+			useSyncFileSystemCalls: true,
+		});
+		let steps = 0;
+		r.hooks.resolveStep.tap("Count", () => steps++);
+		assert.throws(() => r.resolveSync({}, "/", "pkg"), /Can't resolve 'pkg'/);
+		assert.ok(steps < 1000, `took ${steps} steps`);
+	});
 });

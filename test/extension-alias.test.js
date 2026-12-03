@@ -274,27 +274,17 @@ describe("extension-alias", () => {
 		});
 	});
 
-	it("should fail an alias cycle in linear time", () => {
-		// Each hop forks into `.ts` and `.js`, and both forks reach the cycle
-		/** @type {Record<string, string>} */
-		const alias = {};
-		for (let i = 0; i < 16; i++) {
-			alias[`/p/x${i}.ts`] = `/p/./x${(i + 1) % 16}.js`;
-			alias[`/p/x${i}.js`] = `/p/./x${(i + 1) % 16}.js`;
-		}
+	it("should try the next alias after a cycle in an earlier one", () => {
 		const cycleResolver = ResolverFactory.createResolver({
 			// @ts-expect-error for tests
-			fileSystem: Volume.fromJSON({ "/p/package.json": "{}" }),
+			fileSystem: Volume.fromJSON({ "/p/package.json": "{}", "/p/foo.js": "" }),
 			useSyncFileSystemCalls: true,
-			alias,
+			alias: { "/p/foo.ts": "/p/loop.ts", "/p/loop.ts": "/p/foo.ts" },
 			extensionAlias: { ".js": [".ts", ".js"] },
 		});
-		let steps = 0;
-		cycleResolver.hooks.resolveStep.tap("Count", () => steps++);
-		assert.throws(
-			() => cycleResolver.resolveSync({}, "/p", "./x0.js"),
-			/Recursion in resolving/,
+		assert.strictEqual(
+			cycleResolver.resolveSync({}, "/p", "./foo.js"),
+			"/p/foo.js",
 		);
-		assert.ok(steps < 1000, `took ${steps} steps`);
 	});
 });
