@@ -4,6 +4,7 @@ const assert = require("assert");
 const fs = require("fs");
 
 const path = require("path");
+const { Volume } = require("memfs");
 const { AsyncSeriesBailHook } = require("tapable");
 const CachedInputFileSystem = require("../lib/CachedInputFileSystem");
 const ResolverFactory = require("../lib/ResolverFactory");
@@ -686,5 +687,51 @@ describe("restrictions", () => {
 				// Nothing
 			});
 		}
+	});
+	it("should try the next modules directory when an exports target is outside the restrictions", () => {
+		const pkg = JSON.stringify({ name: "pkg", exports: { ".": "./index.js" } });
+		const resolver = ResolverFactory.createResolver({
+			// @ts-expect-error for tests
+			fileSystem: Volume.fromJSON({
+				"/first/pkg/package.json": pkg,
+				"/first/pkg/index.js": "",
+				"/second/pkg/package.json": pkg,
+				"/second/pkg/index.js": "",
+			}),
+			useSyncFileSystemCalls: true,
+			modules: ["/first", "/second"],
+			restrictions: ["/second"],
+		});
+		/** @type {string[]} */
+		const log = [];
+		assert.strictEqual(
+			resolver.resolveSync({}, "/", "pkg", { log: (msg) => log.push(msg) }),
+			"/second/pkg/index.js",
+		);
+		assert.ok(
+			log.some((line) =>
+				line.includes(
+					"/first/pkg/index.js is not inside of the restriction /second",
+				),
+			),
+			log.join("\n"),
+		);
+	});
+
+	it("should fail when every exports target is outside the restrictions", () => {
+		const resolver = ResolverFactory.createResolver({
+			// @ts-expect-error for tests
+			fileSystem: Volume.fromJSON({
+				"/first/pkg/package.json": JSON.stringify({ exports: "./index.js" }),
+				"/first/pkg/index.js": "",
+			}),
+			useSyncFileSystemCalls: true,
+			modules: ["/first"],
+			restrictions: [/\/second\//],
+		});
+		assert.throws(
+			() => resolver.resolveSync({}, "/", "pkg"),
+			/Can't resolve 'pkg'/,
+		);
 	});
 });

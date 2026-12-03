@@ -63,3 +63,33 @@ describe("DescriptionFileUtils.getField", () => {
 		);
 	});
 });
+
+describe("DescriptionFileUtils.loadDescriptionFile without readJson", () => {
+	const { Volume } = require("memfs");
+	const { ResolverFactory } = require("../");
+
+	it("fails on a description file that reads as no content", (t, done) => {
+		const volume = Volume.fromJSON({ "/p/package.json": "{}", "/p/a.js": "" });
+		// `readFile` can call back without content; there is no `readJson`
+		const fileSystem = {
+			stat: volume.stat.bind(volume),
+			readdir: volume.readdir.bind(volume),
+			readlink: volume.readlink.bind(volume),
+			/**
+			 * @param {string} file path
+			 * @param {(err: Error | null, content?: Buffer) => void} callback callback
+			 * @returns {void}
+			 */
+			readFile: (file, callback) => callback(null, undefined),
+		};
+		const resolver = ResolverFactory.createResolver({
+			fileSystem: /** @type {any} */ (fileSystem),
+		});
+		resolver.resolve({}, "/p", "./a.js", {}, (err, result) => {
+			assert.ok(err);
+			assert.ok(/No content in file/.test(err.message), err.message);
+			assert.strictEqual(result, undefined);
+			done();
+		});
+	});
+});

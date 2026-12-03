@@ -1873,3 +1873,32 @@ describe("ImportsFieldPlugin with a throwing callback", () => {
 		assert.strictEqual(calls, 1);
 	});
 });
+
+describe("imports field target errors", () => {
+	const { Volume } = require("memfs");
+
+	const createResolver = () =>
+		ResolverFactory.createResolver({
+			// @ts-expect-error for tests
+			fileSystem: Volume.fromJSON({
+				"/app/package.json": JSON.stringify({
+					imports: { "#file": "./sub/index.js", "#pkg": "dep" },
+				}),
+				// Both targets have a broken description file of their own
+				"/app/sub/package.json": "{ not json",
+				"/app/sub/index.js": "",
+				"/app/node_modules/dep/package.json": "{ not json",
+				"/app/node_modules/dep/index.js": "",
+			}),
+			useSyncFileSystemCalls: true,
+		});
+
+	for (const request of ["#file", "#pkg"]) {
+		it(`should pass on an error from resolving the ${request} target`, () => {
+			assert.throws(
+				() => createResolver().resolveSync({}, "/app", request),
+				(err) => err instanceof Error && !/Can't resolve/.test(err.message),
+			);
+		});
+	}
+});

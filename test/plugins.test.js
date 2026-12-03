@@ -163,3 +163,26 @@ describe("plugins", () => {
 		assert.strictEqual(joins.length, 1);
 	});
 });
+
+describe("result hook", () => {
+	it("should fail the resolve when a result hook fails", (t, done) => {
+		const resolver = ResolverFactory.createResolver({
+			fileSystem: new CachedInputFileSystem(fs, 4000),
+			extensions: [".js"],
+		});
+		resolver.hooks.result.tapAsync(
+			"Fail",
+			(request, resolveContext, callback) =>
+				callback(new Error(`rejected ${request.path}`)),
+		);
+		const fixtures = path.join(__dirname, "fixtures");
+		resolver.resolve({}, fixtures, "./a", {}, (err, result) => {
+			assert.strictEqual(
+				/** @type {Error} */ (err).message,
+				`rejected ${path.join(fixtures, "a.js")}`,
+			);
+			assert.strictEqual(result, undefined);
+			done();
+		});
+	});
+});

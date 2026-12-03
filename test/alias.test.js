@@ -872,3 +872,92 @@ describe("alias that matches its own target", () => {
 		);
 	});
 });
+
+describe("alias handler edge cases", () => {
+	const AliasPlugin = require("../lib/AliasPlugin");
+	const {
+		aliasResolveHandler,
+		compileAliasOptions,
+	} = require("../lib/AliasUtils");
+
+	const createBare = () =>
+		ResolverFactory.createResolver({
+			// @ts-expect-error for tests
+			fileSystem: Volume.fromJSON({ "/a/x.js": "", "/b/x.js": "" }),
+			useSyncFileSystemCalls: true,
+		});
+
+	it("should accept a single alias option object", (t, done) => {
+		const resolver = createBare();
+		const plugin = new AliasPlugin(
+			"aliasSource",
+			{ name: "foo", alias: "/b/x.js" },
+			"resolve",
+		);
+		assert.deepStrictEqual(plugin.options, [{ name: "foo", alias: "/b/x.js" }]);
+		resolver.ensureHook("aliasSource");
+		plugin.apply(resolver);
+		resolver
+			.getHook("aliasSource")
+			.callAsync({ path: "/a", request: "foo" }, {}, (err, result) => {
+				if (err) return done(err);
+				assert.strictEqual(result && result.path, "/b/x.js");
+				done();
+			});
+	});
+
+	it("should keep the separator of a drive root", () => {
+		const [item] = compileAliasOptions(createBare(), [
+			{ name: "C:\\", alias: "D:\\" },
+		]).all;
+		assert.strictEqual(item.name, "C:\\");
+		assert.strictEqual(item.alias, "D:\\");
+	});
+
+	it("should pass on a request without a request or path", (t, done) => {
+		const resolver = createBare();
+		const compiled = compileAliasOptions(resolver, [
+			{ name: "foo", alias: "/b" },
+		]);
+		aliasResolveHandler(
+			resolver,
+			compiled,
+			resolver.ensureHook("resolve"),
+			{ path: false },
+			{},
+			(err, result) => {
+				assert.ifError(err);
+				assert.strictEqual(result, undefined);
+				done();
+			},
+		);
+	});
+
+	it("should alias a path without a resolve stack", (t, done) => {
+		const resolver = createBare();
+		const compiled = compileAliasOptions(resolver, [
+			{ name: "/a", alias: "/b" },
+		]);
+		/** @type {import("../").ResolveRequest[]} */
+		const seen = [];
+		const target = resolver.ensureHook("aliasTarget");
+		target.tapAsync("Record", (request, resolveContext, callback) => {
+			seen.push(request);
+			callback(null, request);
+		});
+		// No stack: the candidate is not a file step below "raw-file"
+		aliasResolveHandler(
+			resolver,
+			compiled,
+			target,
+			{ path: "/a/x.js" },
+			{},
+			(err, result) => {
+				if (err) return done(err);
+				assert.strictEqual(seen.length, 1);
+				assert.strictEqual(result && result.request, "/b/x.js");
+				done();
+			},
+		);
+	});
+});

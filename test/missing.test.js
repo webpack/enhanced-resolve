@@ -113,3 +113,77 @@ describe("missing", () => {
 		});
 	}
 });
+
+describe("plugins without a path or request", () => {
+	const { Volume } = require("memfs");
+	const DirectoryExistsPlugin = require("../lib/DirectoryExistsPlugin");
+	const FileExistsPlugin = require("../lib/FileExistsPlugin");
+	const JoinRequestPartPlugin = require("../lib/JoinRequestPartPlugin");
+
+	/**
+	 * @param {{ apply: (resolver: import("../").Resolver) => void }} plugin plugin from `pluginSource` to `pluginTarget`
+	 * @param {import("../").ResolveRequest} request request
+	 * @param {(err?: Error | null, result?: unknown, seen?: import("../").ResolveRequest[]) => void} callback callback
+	 */
+	const run = (plugin, request, callback) => {
+		const resolver = resolve.ResolverFactory.createResolver({
+			// @ts-expect-error for tests
+			fileSystem: Volume.fromJSON({ "/a": "" }),
+			useSyncFileSystemCalls: true,
+		});
+		const source = resolver.ensureHook("pluginSource");
+		/** @type {import("../").ResolveRequest[]} */
+		const seen = [];
+		resolver
+			.ensureHook("pluginTarget")
+			.tapAsync("Record", (request, resolveContext, callback) => {
+				seen.push(request);
+				callback();
+			});
+		plugin.apply(resolver);
+		source.callAsync(request, {}, (err, result) => callback(err, result, seen));
+	};
+
+	it("should not check a directory without a path", (t, done) => {
+		run(
+			new DirectoryExistsPlugin("pluginSource", "pluginTarget"),
+			{ path: false },
+			(err, result, seen) => {
+				assert.ifError(err);
+				assert.strictEqual(result, undefined);
+				assert.deepStrictEqual(seen, []);
+				done();
+			},
+		);
+	});
+
+	it("should not check a file without a path", (t, done) => {
+		run(
+			new FileExistsPlugin("pluginSource", "pluginTarget"),
+			{ path: false },
+			(err, result, seen) => {
+				assert.ifError(err);
+				assert.strictEqual(result, undefined);
+				assert.deepStrictEqual(seen, []);
+				done();
+			},
+		);
+	});
+
+	it("should split an empty module request", (t, done) => {
+		run(
+			new JoinRequestPartPlugin("pluginSource", "pluginTarget"),
+			{ path: "/" },
+			(err, result, seen) => {
+				assert.ifError(err);
+				assert.strictEqual(result, undefined);
+				// No request reads as an empty module name, joined as "/"
+				assert.ok(seen);
+				assert.strictEqual(seen.length, 1);
+				assert.strictEqual(seen[0].path, "/");
+				assert.strictEqual(seen[0].request, ".");
+				done();
+			},
+		);
+	});
+});

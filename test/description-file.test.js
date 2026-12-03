@@ -185,3 +185,42 @@ describe("description file content", () => {
 		assert.strictEqual(messages[2], messages[0]);
 	});
 });
+
+describe("DescriptionFilePlugin without a directory", () => {
+	const DescriptionFilePlugin = require("../lib/DescriptionFilePlugin");
+
+	/**
+	 * @param {boolean} pathIsFile whether the request path is a file
+	 * @param {import("../").ResolveRequest} request request
+	 * @param {(err?: Error | null, result?: unknown) => void} callback callback
+	 */
+	const run = (pathIsFile, request, callback) => {
+		const resolver = ResolverFactory.createResolver({
+			fileSystem: nodeFileSystem,
+		});
+		const source = resolver.ensureHook("descriptionSource");
+		new DescriptionFilePlugin(
+			"descriptionSource",
+			["package.json"],
+			pathIsFile,
+			"descriptionTarget",
+		).apply(resolver);
+		source.callAsync(request, {}, callback);
+	};
+
+	it("should pass on a request without a path", (t, done) => {
+		run(false, { path: false }, (err, result) => {
+			assert.ifError(err);
+			assert.strictEqual(result, undefined);
+			done();
+		});
+	});
+
+	it("should pass on a file path that has no parent directory", (t, done) => {
+		run(true, { path: "/" }, (err, result) => {
+			assert.ifError(err);
+			assert.strictEqual(result, undefined);
+			done();
+		});
+	});
+});

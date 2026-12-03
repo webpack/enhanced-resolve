@@ -5,6 +5,7 @@ const fs = require("fs");
 const path = require("path");
 const resolve = require("../");
 const { findPackageIds, parsePackageMap } = require("../lib/util/packageMap");
+const requireFresh = require("./_requireFresh");
 const { after, describe, it } = require("./_runner");
 
 const fixture = path.resolve(__dirname, "fixtures", "package-map");
@@ -76,6 +77,15 @@ describe("package map", () => {
 			assert.strictEqual(
 				resolver(appDir, "./index.js"),
 				path.resolve(fixture, "packages/app/index.js"),
+			);
+		});
+
+		it("should read the config file given in the object form", () => {
+			const resolver = resolve.create.sync({ packageMap: { configFile } });
+
+			assert.strictEqual(
+				resolver(appDir, "@acme/utils"),
+				path.resolve(fixture, "packages/utils/index.js"),
 			);
 		});
 
@@ -254,6 +264,41 @@ describe("package map", () => {
 			assert.strictEqual(
 				resolver(appDir, "@acme/utils"),
 				path.resolve(fixture, "packages/utils/index.js"),
+			);
+		});
+
+		it("should need an absolute config file without a working directory", () => {
+			// `lib` reads `require("process")`, which differs from the global in jest
+			// eslint-disable-next-line n/prefer-global/process
+			const nodeProcess = require("process");
+
+			const originalCwd = nodeProcess.cwd;
+			/** @type {typeof import("../lib/ResolverFactory")} */
+			let FreshFactory;
+			try {
+				// Read once when the module loads, as in a browser without `cwd`
+				// eslint-disable-next-line jsdoc/reject-any-type
+				/** @type {any} */ (nodeProcess).cwd = undefined;
+				FreshFactory = /** @type {typeof import("../lib/ResolverFactory")} */ (
+					requireFresh("../lib/ResolverFactory")
+				);
+			} finally {
+				nodeProcess.cwd = originalCwd;
+			}
+			assert.throws(
+				() =>
+					FreshFactory.createResolver({
+						fileSystem: fs,
+						packageMap: "./package-map.json",
+					}),
+				{
+					message:
+						"The 'packageMap' option needs an absolute 'configFile' in an environment without a working directory",
+				},
+			);
+			// An absolute one needs no working directory
+			assert.doesNotThrow(() =>
+				FreshFactory.createResolver({ fileSystem: fs, packageMap: configFile }),
 			);
 		});
 
@@ -657,6 +702,137 @@ describe("package map with file system methods that use this", () => {
 				path.resolve(fixture, "packages/utils/index.js"),
 			);
 			done();
+		});
+	});
+});
+
+// memfs takes POSIX paths here, which are not absolute file paths on Windows
+const describePosix = process.platform === "win32" ? describe.skip : describe;
+
+describePosix("package map edge cases", () => {
+	const { Volume } = require("memfs");
+	const PackageMapPlugin = require("../lib/PackageMapPlugin");
+
+	const packages = {
+		app: { url: "./app", dependencies: { utils: "utils" } },
+		utils: { url: "./utils", dependencies: { helper: "helper" } },
+		helper: { url: "./helper" },
+		broken: { url: "./broken" },
+	};
+
+	/**
+	 * @param {Record<string, string>} files files
+	 * @param {object=} options more options
+	 * @returns {import("../lib/Resolver")} resolver
+	 */
+	const createMemResolver = (files, options = {}) =>
+		resolve.ResolverFactory.createResolver({
+			fileSystem: Volume.fromJSON(files),
+			useSyncFileSystemCalls: true,
+			packageMap: {
+				configFile: "/map.json",
+				packages: { ...packages, app: { ...packages.app } },
+			},
+			...options,
+		});
+
+	const files = {
+		"/app/package.json": JSON.stringify({ name: "app" }),
+		"/app/index.js": "",
+		"/utils/package.json": JSON.stringify({
+			name: "utils",
+			browser: { "./index.js": "helper" },
+		}),
+		"/utils/index.js": "",
+		"/utils/sub.js": "",
+		"/helper/package.json": JSON.stringify({ name: "helper" }),
+		"/helper/index.js": "",
+	};
+
+	it("should resolve a bare request from inside a mapped package with its package id", () => {
+		// The browser field turns `utils` into `helper`, a dependency of `utils`
+		const resolver = createMemResolver(files, { aliasFields: ["browser"] });
+		assert.strictEqual(
+			resolver.resolveSync({}, "/app", "utils"),
+			"/helper/index.js",
+		);
+	});
+
+	it("should keep fully specified requests fully specified inside the package", () => {
+		const resolver = createMemResolver(files, { fullySpecified: true });
+		assert.strictEqual(
+			resolver.resolveSync({}, "/app", "utils"),
+			"/utils/index.js",
+		);
+		assert.strictEqual(
+			resolver.resolveSync({}, "/app", "utils/sub.js"),
+			"/utils/sub.js",
+		);
+		assert.throws(
+			() => resolver.resolveSync({}, "/app", "utils/sub"),
+			/Can't resolve 'utils\/sub'/,
+		);
+	});
+
+	it("should pass on an error from the mapped package", () => {
+		const resolver = createMemResolver({
+			...files,
+			"/utils/package.json": "{ not json",
+		});
+		assert.throws(
+			() => resolver.resolveSync({}, "/app", "utils"),
+			(err) => err instanceof Error && !/Can't resolve/.test(err.message),
+		);
+	});
+
+	describe("when applied to a custom hook", () => {
+		/**
+		 * @param {Partial<import("../lib/Resolver").ResolveRequest>} request request
+		 * @param {(err: Error | null | undefined, result: unknown) => void} callback callback
+		 */
+		const run = (request, callback) => {
+			const resolver = createMemResolver(files);
+			resolver.ensureHook("package-map-test");
+			new PackageMapPlugin(
+				"package-map-test",
+				{ configFile: "/map.json", packages },
+				true,
+				"package-map-done",
+			).apply(resolver);
+			resolver.doResolve(
+				resolver.ensureHook("package-map-test"),
+				/** @type {import("../lib/Resolver").ResolveRequest} */ (request),
+				null,
+				{},
+				callback,
+			);
+		};
+
+		it("should skip a request without a request string", (t, done) => {
+			run({ path: "/app", request: undefined }, (err, result) => {
+				assert.ifError(err);
+				assert.strictEqual(result, undefined);
+				done();
+			});
+		});
+
+		it("should skip a request that is not a package name", (t, done) => {
+			run({ path: "/app", request: "/absolute" }, (err, result) => {
+				assert.ifError(err);
+				assert.strictEqual(result, undefined);
+				done();
+			});
+		});
+
+		it("should not find a package for an ignored path", (t, done) => {
+			run({ path: false, request: "utils" }, (err) => {
+				assert.ok(err);
+				assert.strictEqual(
+					/** @type {Error & { code?: string }} */ (err).code,
+					"ERR_PACKAGE_MAP_EXTERNAL_FILE",
+				);
+				done();
+			});
 		});
 	});
 });

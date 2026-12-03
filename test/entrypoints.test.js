@@ -60,6 +60,45 @@ describe("util/entrypoints processExportsField", () => {
 	});
 });
 
+describe("util/entrypoints pattern key order", () => {
+	const conditions = new Set(["node"]);
+
+	it("prefers a pattern over a legacy folder key with the same base", () => {
+		for (const field of [
+			{ "./ab/": "./legacy/", "./ab*": "./pat*" },
+			{ "./ab*": "./pat*", "./ab/": "./legacy/" },
+		]) {
+			assert.deepStrictEqual(processExportsField(field)("./ab/x", conditions), [
+				["./pat/x"],
+				"./ab*",
+			]);
+		}
+	});
+
+	it("prefers the longer of two patterns with the same base", () => {
+		for (const field of [
+			{ "./a/*": "./short/*", "./a/*.js": "./long/*.js" },
+			{ "./a/*.js": "./long/*.js", "./a/*": "./short/*" },
+		]) {
+			assert.deepStrictEqual(
+				processExportsField(field)("./a/x.js", conditions),
+				[["./long/x.js"], "./a/*.js"],
+			);
+		}
+	});
+});
+
+describe("util/entrypoints cached condition results", () => {
+	it("returns no match again when no condition matched before", () => {
+		const processor = processExportsField({ ".": { import: "./a.mjs" } });
+		const conditions = new Set(["require"]);
+		const first = processor(".", conditions);
+		const second = processor(".", conditions);
+		assert.deepStrictEqual(first, [[], null]);
+		assert.deepStrictEqual(second, first);
+	});
+});
+
 describe("util/entrypoints processImportsField", () => {
 	it("throws when the request does not start with '#'", () => {
 		const processor = processImportsField({ "#a": "./main.js" });

@@ -308,3 +308,79 @@ describe("browserField in a project at a Windows drive root", () => {
 		});
 	});
 });
+
+describe("browserField edge cases", () => {
+	const { Volume } = require("memfs");
+	const AliasFieldPlugin = require("../lib/AliasFieldPlugin");
+
+	/**
+	 * @param {Record<string, string>} files files
+	 * @returns {import("../").Resolver} resolver
+	 */
+	const create = (files) =>
+		ResolverFactory.createResolver({
+			// @ts-expect-error for tests
+			fileSystem: Volume.fromJSON(files),
+			aliasFields: ["browser"],
+			extensions: [".js"],
+			useSyncFileSystemCalls: true,
+		});
+
+	it("should match a key written without the leading './'", () => {
+		const resolver = create({
+			"/p/package.json": JSON.stringify({ browser: { "lib/a.js": "./b.js" } }),
+			"/p/lib/a.js": "",
+			"/p/b.js": "",
+		});
+		// The file step sees "./lib/a.js" only after the extension is added
+		assert.strictEqual(resolver.resolveSync({}, "/p", "./lib/a"), "/p/b.js");
+	});
+
+	/**
+	 * @returns {{ resolver: import("../").Resolver, source: import("../lib/Resolver").ResolveStepHook }} plugin applied to a bare resolver
+	 */
+	const applyPlugin = () => {
+		const resolver = create({});
+		const source = resolver.ensureHook("fieldSource");
+		resolver
+			.ensureHook("fieldTarget")
+			.tapAsync("Fail", (request, resolveContext, callback) =>
+				callback(new Error("target failed")),
+			);
+		new AliasFieldPlugin("fieldSource", "browser", "fieldTarget").apply(
+			resolver,
+		);
+		return { resolver, source };
+	};
+
+	it("should pass on a request with nothing to alias", (t, done) => {
+		const { source } = applyPlugin();
+		source.callAsync(
+			{ path: "/p", descriptionFileData: { browser: { x: "y" } } },
+			{},
+			(err, result) => {
+				assert.ifError(err);
+				assert.strictEqual(result, undefined);
+				done();
+			},
+		);
+	});
+
+	it("should pass on an error of the aliased request", (t, done) => {
+		const { source } = applyPlugin();
+		source.callAsync(
+			{
+				path: "/p",
+				request: "x",
+				descriptionFileRoot: "/p",
+				descriptionFileData: { browser: { x: "y" } },
+			},
+			{},
+			(err) => {
+				assert.ok(err);
+				assert.strictEqual(err.message, "target failed");
+				done();
+			},
+		);
+	});
+});

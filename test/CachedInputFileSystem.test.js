@@ -1102,3 +1102,127 @@ describe("cachedInputFileSystem purge with a list of paths", () => {
 		assert.strictEqual(statCache(fs)._data.size, 0);
 	});
 });
+
+describe("cachedInputFileSystem with joined callbacks that throw", () => {
+	it("calls every callback and rethrows the first error", () => {
+		/** @type {(() => void) | undefined} */
+		let complete;
+		const fs = new CachedInputFileSystem(
+			asFileSystem({
+				/**
+				 * @param {string} file path
+				 * @param {(err: Error | null, result?: unknown) => void} callback callback
+				 */
+				stat(file, callback) {
+					complete = () => callback(null, { file });
+				},
+			}),
+			0,
+		);
+		/** @type {string[]} */
+		const calls = [];
+		fs.stat("/a", () => {
+			calls.push("first");
+			throw new Error("first failed");
+		});
+		fs.stat("/a", () => {
+			calls.push("second");
+			throw new Error("second failed");
+		});
+		/** @type {unknown[]} */
+		let third = [];
+		fs.stat("/a", (err, result) => {
+			calls.push("third");
+			third = [err, result];
+		});
+		assert.throws(() => /** @type {() => void} */ (complete)(), /first failed/);
+		assert.deepStrictEqual(calls, ["first", "second", "third"]);
+		// Checked here, since `runCallbacks` would swallow a failed assertion
+		assert.deepStrictEqual(third, [null, { file: "/a" }]);
+	});
+});
+
+describe("cachedInputFileSystem with an invalid path", () => {
+	it("calls back with a TypeError without caching (duration 0)", (t, done) => {
+		let calls = 0;
+		const fs = new CachedInputFileSystem(
+			asFileSystem({
+				stat() {
+					calls++;
+				},
+			}),
+			0,
+		);
+		fs.stat(/** @type {string} */ (/** @type {unknown} */ ({})), (err) => {
+			assert.ok(err instanceof TypeError);
+			assert.strictEqual(calls, 0);
+			done();
+		});
+	});
+
+	it("throws a TypeError from a sync call (duration 4000)", () => {
+		let calls = 0;
+		const fs = new CachedInputFileSystem(
+			asFileSystem({
+				statSync() {
+					calls++;
+				},
+			}),
+			4000,
+		);
+		assert.throws(
+			() => fs.statSync(/** @type {string} */ (/** @type {unknown} */ ({}))),
+			(err) =>
+				err instanceof TypeError && /path must be a string/.test(err.message),
+		);
+		assert.strictEqual(calls, 0);
+	});
+});
+
+describe("cachedInputFileSystem readJson on top of readFile", () => {
+	/**
+	 * @param {unknown} content content readFile returns
+	 * @returns {(file: string, callback: (err: Error | null, data?: unknown) => void) => void} readJson
+	 */
+	const readJsonOf = (content) => {
+		const fs = new CachedInputFileSystem(
+			asFileSystem({
+				/**
+				 * @param {string} file path
+				 * @param {(err: Error | null, result?: unknown) => void} callback callback
+				 */
+				readFile(file, callback) {
+					callback(null, content);
+				},
+			}),
+			0,
+		);
+		return /** @type {(file: string, callback: (err: Error | null, data?: unknown) => void) => void} */ (
+			/** @type {unknown} */ (fs.readJson)
+		);
+	};
+
+	it("parses the file content", (t, done) => {
+		readJsonOf(Buffer.from('{"a":1}'))("/a.json", (err, data) => {
+			assert.ifError(err);
+			assert.deepStrictEqual(data, { a: 1 });
+			done();
+		});
+	});
+
+	it("fails on empty content", (t, done) => {
+		readJsonOf(Buffer.from(""))("/a.json", (err) => {
+			assert.ok(err);
+			assert.strictEqual(err.message, "No file content");
+			done();
+		});
+	});
+
+	it("fails on invalid JSON", (t, done) => {
+		readJsonOf(Buffer.from("{"))("/a.json", (err, data) => {
+			assert.ok(err instanceof SyntaxError);
+			assert.strictEqual(data, undefined);
+			done();
+		});
+	});
+});
