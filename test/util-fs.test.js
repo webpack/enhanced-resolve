@@ -224,3 +224,23 @@ describe("util/fs decodeText", () => {
 		assert.strictEqual(fromU8, fromBuffer);
 	});
 });
+
+describe("util/fs readJson with a method that uses this", () => {
+	it("calls fileSystem.readJson with the file system as this", async () => {
+		const content = { name: "this" };
+		const fileSystem = {
+			content,
+			/**
+			 * @param {string} _p path
+			 * @param {(err: Error | null, content?: unknown) => void} callback callback
+			 */
+			readJson(_p, callback) {
+				callback(null, this.content);
+			},
+		};
+		assert.deepStrictEqual(
+			await readJsonPromise(fileSystem, "/a/package.json"),
+			content,
+		);
+	});
+});

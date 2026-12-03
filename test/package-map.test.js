@@ -586,3 +586,77 @@ describe("package map", () => {
 		});
 	});
 });
+
+describe("package map with file system methods that use this", () => {
+	// Each method reaches the real file system through `this`.
+	class ThisFileSystem {
+		constructor() {
+			this.inner = fs;
+		}
+
+		/**
+		 * @param {string} file path
+		 * @param {(err: NodeJS.ErrnoException | null, stats?: fs.Stats) => void} callback callback
+		 */
+		stat(file, callback) {
+			this.inner.stat(file, callback);
+		}
+
+		/**
+		 * @param {string} file path
+		 * @param {(err: NodeJS.ErrnoException | null, stats?: fs.Stats) => void} callback callback
+		 */
+		lstat(file, callback) {
+			this.inner.lstat(file, callback);
+		}
+
+		/**
+		 * @param {string} file path
+		 * @param {(err: NodeJS.ErrnoException | null, data?: Buffer) => void} callback callback
+		 */
+		readFile(file, callback) {
+			this.inner.readFile(file, callback);
+		}
+
+		/**
+		 * @param {string} file path
+		 * @param {(err: NodeJS.ErrnoException | null, files?: string[]) => void} callback callback
+		 */
+		readdir(file, callback) {
+			this.inner.readdir(file, callback);
+		}
+
+		/**
+		 * @param {string} file path
+		 * @param {(err: NodeJS.ErrnoException | null, link?: string) => void} callback callback
+		 */
+		readlink(file, callback) {
+			this.inner.readlink(file, callback);
+		}
+
+		/**
+		 * @param {string} file path
+		 * @param {(err: NodeJS.ErrnoException | null, resolved?: string) => void} callback callback
+		 */
+		realpath(file, callback) {
+			this.inner.realpath(file, callback);
+		}
+	}
+
+	it("calls realpath with the file system as this", (t, done) => {
+		const resolver = resolve.create({
+			packageMap: configFile,
+			fileSystem: /** @type {import("../").FileSystem} */ (
+				/** @type {unknown} */ (new ThisFileSystem())
+			),
+		});
+		resolver(appDir, "@acme/utils", (err, result) => {
+			if (err) return done(err);
+			assert.strictEqual(
+				result,
+				path.resolve(fixture, "packages/utils/index.js"),
+			);
+			done();
+		});
+	});
+});

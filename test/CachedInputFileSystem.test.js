@@ -872,3 +872,233 @@ describe("cachedInputFileSystem OperationMergerBackend and Node.JS filesystem", 
 		assert.strictEqual(r.toString(), "abc");
 	});
 });
+
+/** @typedef {ConstructorParameters<typeof CachedInputFileSystem>[0]} BaseFileSystem */
+
+/**
+ * @param {object} methods a partial file system
+ * @returns {BaseFileSystem} the same object, typed as a file system
+ */
+const asFileSystem = (methods) =>
+	/** @type {BaseFileSystem} */ (/** @type {unknown} */ (methods));
+
+/**
+ * @param {CachedInputFileSystem} cachedFileSystem file system
+ * @returns {{ _data: Map<string, unknown>, _levels: Set<string>[] }} the stat cache backend
+ */
+const statCache = (cachedFileSystem) =>
+	/** @type {{ _data: Map<string, unknown>, _levels: Set<string>[] }} */ (
+		/** @type {unknown} */ (cachedFileSystem._statBackend)
+	);
+
+describe("cachedInputFileSystem with methods that use this", () => {
+	const nodeFs = require("fs");
+
+	// Each method reaches the real file system through `this`.
+	class ThisFileSystem {
+		constructor() {
+			this.inner = nodeFs;
+		}
+
+		/**
+		 * @param {string} file path
+		 * @param {(err: Error | null, result?: unknown) => void} callback callback
+		 */
+		stat(file, callback) {
+			this.inner.stat(file, callback);
+		}
+
+		/**
+		 * @param {string} file path
+		 * @returns {unknown} stats
+		 */
+		statSync(file) {
+			return this.inner.statSync(file);
+		}
+	}
+
+	for (const duration of [0, 4000]) {
+		it(`calls stat with the file system as this (duration ${duration})`, (t, done) => {
+			const fs = new CachedInputFileSystem(
+				asFileSystem(new ThisFileSystem()),
+				duration,
+			);
+			fs.stat(__filename, (err) => {
+				if (err) return done(err);
+				done();
+			});
+		});
+	}
+});
+
+describe("cachedInputFileSystem when the file system throws synchronously", () => {
+	for (const duration of [0, 4000]) {
+		it(`calls back a later call for the same path (duration ${duration})`, (t, done) => {
+			let calls = 0;
+			const fs = new CachedInputFileSystem(
+				asFileSystem({
+					/**
+					 * @param {string} file path
+					 * @param {(err: Error | null, result?: unknown) => void} callback callback
+					 */
+					stat(file, callback) {
+						if (++calls === 1) throw new Error("sync failure");
+						callback(null, { file });
+					},
+				}),
+				duration,
+			);
+			assert.throws(() => fs.stat("/a", () => {}), /sync failure/);
+			fs.stat("/a", (err, result) => {
+				if (err) return done(err);
+				assert.deepStrictEqual(result, { file: "/a" });
+				done();
+			});
+		});
+	}
+});
+
+describe("cachedInputFileSystem when a callback restarts the operation and throws", () => {
+	for (const duration of [0, 4000]) {
+		it(`keeps the new operation pending (duration ${duration})`, (t, done) => {
+			let calls = 0;
+			/** @type {(() => void) | undefined} */
+			let complete;
+			const fs = new CachedInputFileSystem(
+				asFileSystem({
+					/**
+					 * @param {string} file path
+					 * @param {(err: Error | null, result?: unknown) => void} callback callback
+					 */
+					stat(file, callback) {
+						if (++calls === 1) callback(null, { file });
+						else complete = () => callback(null, { file });
+					},
+				}),
+				duration,
+			);
+			let results = 0;
+			const onResult = () => {
+				if (++results === 2) done();
+			};
+			assert.throws(
+				() =>
+					fs.stat("/a", () => {
+						fs.purge("/a");
+						fs.stat("/a", onResult);
+						throw new Error("callback failed");
+					}),
+				/callback failed/,
+			);
+			fs.stat("/a", onResult);
+			assert.strictEqual(calls, 2);
+			/** @type {() => void} */ (complete)();
+		});
+	}
+});
+
+describe("cachedInputFileSystem with a throwing callback", () => {
+	it("does not call it again when the async operation completes", (t, done) => {
+		/** @type {(() => void) | undefined} */
+		let complete;
+		const fs = new CachedInputFileSystem(
+			asFileSystem({
+				/**
+				 * @param {string} file path
+				 * @param {(err: Error | null, result?: unknown) => void} callback callback
+				 */
+				stat(file, callback) {
+					complete = () => callback(null, { file });
+				},
+				/**
+				 * @param {string} file path
+				 * @returns {unknown} stats
+				 */
+				statSync: (file) => ({ file }),
+			}),
+			4000,
+		);
+		let calls = 0;
+		fs.stat("/a", () => {
+			calls++;
+			throw new Error("callback failed");
+		});
+		// The sync call completes the pending async one, so its callback runs.
+		assert.throws(() => fs.statSync("/a"), /callback failed/);
+		/** @type {() => void} */ (complete)();
+		assert.strictEqual(calls, 1);
+		done();
+	});
+});
+
+describe("cachedInputFileSystem with a missing method", () => {
+	for (const duration of [0, 4000]) {
+		it(`leaves it undefined, as typed (duration ${duration})`, () => {
+			const fs = new CachedInputFileSystem(
+				asFileSystem({ stat() {}, statSync() {} }),
+				duration,
+			);
+			assert.strictEqual(fs.lstat, undefined);
+			assert.strictEqual(fs.lstatSync, undefined);
+			assert.strictEqual(fs.realpath, undefined);
+			assert.strictEqual(fs.realpathSync, undefined);
+		});
+	}
+});
+
+describe("cachedInputFileSystem without a global Buffer", () => {
+	it("purges a list of paths", () => {
+		const fs = new CachedInputFileSystem(
+			asFileSystem({ statSync: () => ({}) }),
+			4000,
+		);
+		fs.statSync("/a/b");
+		const { Buffer: savedBuffer } = global;
+		/** @type {{ Buffer?: unknown }} */ (global).Buffer = undefined;
+		try {
+			fs.purge(["/a"]);
+			fs.purge(new Set(["/a"]));
+			fs.purge(["/a"], { exact: true });
+		} finally {
+			global.Buffer = savedBuffer;
+		}
+		assert.strictEqual(statCache(fs)._data.size, 0);
+	});
+});
+
+describe("cachedInputFileSystem with a large finite duration", () => {
+	it("keeps the number of cache levels bounded", () => {
+		const fs = new CachedInputFileSystem(
+			asFileSystem({ stat() {}, statSync() {} }),
+			1e11,
+		);
+		assert.ok(statCache(fs)._levels.length <= 1010);
+	});
+});
+
+describe("cachedInputFileSystem purge with a list of paths", () => {
+	it("removes every entry that starts with one of them", () => {
+		const fs = new CachedInputFileSystem(
+			asFileSystem({ statSync: () => ({}) }),
+			4000,
+		);
+		for (const file of ["/a/b", "/a/b/c", "/a/bc", "/a/c", "/x/y", "/z"]) {
+			fs.statSync(file);
+		}
+		fs.purge(["/a/b/", "/a/b", "/x", "/zz"]);
+		assert.deepStrictEqual([...statCache(fs)._data.keys()].sort(), [
+			"/a/c",
+			"/z",
+		]);
+	});
+
+	it("removes every entry for an empty path in the list", () => {
+		const fs = new CachedInputFileSystem(
+			asFileSystem({ statSync: () => ({}) }),
+			4000,
+		);
+		fs.statSync("/a");
+		fs.purge(["/b", ""]);
+		assert.strictEqual(statCache(fs)._data.size, 0);
+	});
+});

@@ -91,6 +91,9 @@ async function main() {
 		WeakSet,
 		Reflect,
 		Proxy,
+		// Web timers, which the caching file system uses to expire entries.
+		setTimeout,
+		clearTimeout,
 	};
 	sandbox.globalThis = sandbox;
 	vm.createContext(sandbox);

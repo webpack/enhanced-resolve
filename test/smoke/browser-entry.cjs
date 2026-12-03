@@ -155,6 +155,36 @@ const resolveAsync = (context, request) =>
 		});
 	});
 
+// A cached file system: purging a list of paths must work without `Buffer`.
+const cachedFileSystem = new enhancedResolve.CachedInputFileSystem(
+	// @ts-expect-error minimal structural file system for the browser smoke
+	fileSystem,
+	4000,
+);
+const doCachedResolve = enhancedResolve.create({
+	extensions: [".js"],
+	fileSystem: cachedFileSystem,
+});
+
+/**
+ * @returns {Promise<string>} the resolved path, or a THREW: message
+ */
+const resolveCachedAfterPurge = () =>
+	new Promise((resolve) => {
+		doCachedResolve({}, "/app", "./src/a", {}, (err) => {
+			if (err) return resolve(`THREW: ${err.message}`);
+			try {
+				cachedFileSystem.purge(["/app/src"]);
+				cachedFileSystem.purge(new Set(["/app/src"]));
+			} catch (purgeErr) {
+				return resolve(`THREW: ${/** @type {Error} */ (purgeErr).message}`);
+			}
+			doCachedResolve({}, "/app", "./src/a", {}, (err, result) => {
+				resolve(err ? `THREW: ${err.message}` : /** @type {string} */ (result));
+			});
+		});
+	});
+
 globalThis.__SMOKE_RESULT = (async () => {
 	const results = [];
 	let ok = true;
@@ -164,5 +194,10 @@ globalThis.__SMOKE_RESULT = (async () => {
 		if (!pass) ok = false;
 		results.push({ request, expected, actual, pass });
 	}
+	const actual = await resolveCachedAfterPurge();
+	const expected = "/app/src/a.js";
+	const pass = actual === expected;
+	if (!pass) ok = false;
+	results.push({ request: "./src/a after purge([...])", expected, actual, pass });
 	return { ok, results };
 })();
