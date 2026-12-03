@@ -600,14 +600,16 @@ describe("file: URL edge cases", () => {
 	});
 
 	it("should fail to resolve an invalid file: URL request", (t, done) => {
-		resolver.resolve({}, fixtures, "file://host/b.js", {}, (err) => {
-			assert.ok(err instanceof Error);
+		// The context has an index.js, which an empty request would find.
+		const context = path.resolve(fixtures, "extensions");
+		resolver.resolve({}, context, "file:///a%2Fb.js", {}, (err, result) => {
+			assert.ok(err instanceof Error, `resolved to ${result}`);
 			done();
 		});
 	});
 
 	it("should fail to resolve from an invalid file: URL parent", (t, done) => {
-		resolver.resolve({}, "file://host/dir", "./b.js", {}, (err) => {
+		resolver.resolve({}, "file:///a%2F", "./b.js", {}, (err) => {
 			assert.ok(err instanceof Error);
 			done();
 		});
@@ -615,7 +617,26 @@ describe("file: URL edge cases", () => {
 
 	it("resolvePromise should reject an invalid file: URL parent", async () => {
 		await assert.rejects(
-			resolver.resolvePromise({}, new URL("file://host/dir"), "./b.js"),
+			resolver.resolvePromise({}, new URL("file:///a%2F"), "./b.js"),
 		);
+	});
+
+	it("should call a throwing callback once for an invalid parent", () => {
+		let calls = 0;
+		assert.throws(
+			() =>
+				resolver.resolve(
+					{},
+					/** @type {string} */ (/** @type {unknown} */ (null)),
+					"./b.js",
+					{},
+					() => {
+						calls++;
+						throw new Error("callback failed");
+					},
+				),
+			/callback failed/,
+		);
+		assert.strictEqual(calls, 1);
 	});
 });
