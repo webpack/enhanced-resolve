@@ -1,5 +1,27 @@
 # enhanced-resolve
 
+## 5.27.2
+
+### Patch Changes
+
+- Keep a sync call's own result when a pending async callback in the cache throws. (by [@alexander-akait](https://github.com/alexander-akait) in [#736](https://github.com/webpack/enhanced-resolve/pull/736))
+
+- Fix CachedInputFileSystem hangs, repeated callbacks, lost `this`, slow purges. (by [@alexander-akait](https://github.com/alexander-akait) in [#725](https://github.com/webpack/enhanced-resolve/pull/725))
+
+- Fix sync stack overflows on deep paths and a repeated PnP fallback callback. (by [@alexander-akait](https://github.com/alexander-akait) in [#735](https://github.com/webpack/enhanced-resolve/pull/735))
+
+- Speed up alias lookups and recursion checks, and cap the path caches. (by [@alexander-akait](https://github.com/alexander-akait) in [#734](https://github.com/webpack/enhanced-resolve/pull/734))
+
+- Fix crashes, double callbacks and wrong errors on malformed resolve inputs. (by [@alexander-akait](https://github.com/alexander-akait) in [#724](https://github.com/webpack/enhanced-resolve/pull/724))
+
+- Stop chains of resolves started from sync callbacks overflowing the stack. (by [@alexander-akait](https://github.com/alexander-akait) in [#731](https://github.com/webpack/enhanced-resolve/pull/731))
+
+- Stop failing alias chains with extension aliases taking exponential time. (by [@alexander-akait](https://github.com/alexander-akait) in [#732](https://github.com/webpack/enhanced-resolve/pull/732))
+
+- Stop resolves that never finish on growing alias cycles and symlink loops. (by [@alexander-akait](https://github.com/alexander-akait) in [#729](https://github.com/webpack/enhanced-resolve/pull/729))
+
+- Fix tsconfig paths crashes and slow rebuilds, and alias rewrites that loop. (by [@alexander-akait](https://github.com/alexander-akait) in [#727](https://github.com/webpack/enhanced-resolve/pull/727))
+
 ## 5.27.1
 
 ### Patch Changes
