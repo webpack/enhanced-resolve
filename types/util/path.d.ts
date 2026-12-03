@@ -10,6 +10,7 @@ export type CachedBasename = {
 	fn: (maybePath: string, suffix?: string) => string;
 	cache: Map<string, Map<string | undefined, string | undefined>>;
 };
+export const PATH_CACHE_LIMIT: 16384;
 export type PathType = number;
 /**
  * @enum {number}

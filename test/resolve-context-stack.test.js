@@ -77,6 +77,30 @@ describe("resolveContext.stack", () => {
 		);
 	});
 
+	it("should detect recursion against a Set entry for a hook already on the stack", (t, done) => {
+		// The alias runs `parsedResolve` again, so the stack walk runs, misses,
+		// and only the pre-seeded entry matches
+		const aliasResolver = ResolverFactory.createResolver({
+			extensions: [".ts", ".js"],
+			fileSystem: nodeFileSystem,
+			alias: { "./foo": "./bar" },
+		});
+		aliasResolver.resolve(
+			{},
+			fixture,
+			"./foo",
+			{ stack: new Set([`parsedResolve: (${fixture}) ./bar`]) },
+			(err) => {
+				assert.ok(err);
+				assert.strictEqual(
+					/** @type {Error & { recursion?: boolean }} */ (err).recursion,
+					true,
+				);
+				done();
+			},
+		);
+	});
+
 	it("should detect recursion against Set entries at deeper resolve steps", (t, done) => {
 		// `parsedResolve` runs after the top-level `resolve` hook, so
 		// pre-seeding its entry only triggers recursion at a deeper

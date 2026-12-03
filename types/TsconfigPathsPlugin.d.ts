@@ -15,14 +15,16 @@ declare class TsconfigPathsPlugin {
 	/**
 	 * Paths maps by the parsed tsconfig.json they were built from; a cached
 	 * file system hands back the same object until the file changes.
-	 * @type {WeakMap<JsonObject, { configPath: string, map: TsconfigPathsMap, inputs: BuildInputs }>}
+	 * @type {WeakMap<JsonObject, { configPath: string, map: TsconfigPathsMap, files: [string, unknown][], realPaths: [string, string | typeof READ_FAILED][], isFile: [string, boolean][] }>}
 	 */
 	_pathsMapCache: WeakMap<
 		Resolver.JsonObject,
 		{
 			configPath: string;
 			map: Resolver.TsconfigPathsMap;
-			inputs: BuildInputs;
+			files: [string, unknown][];
+			realPaths: [string, string | typeof READ_FAILED][];
+			isFile: [string, boolean][];
 		}
 	>;
 	/**
@@ -187,6 +189,7 @@ declare namespace TsconfigPathsPlugin {
 	export { TsconfigCompilerOptions, TsconfigReference, Tsconfig, BuildInputs };
 }
 import type Resolver from "./Resolver.js";
+declare const READ_FAILED: unique symbol;
 import type { TsconfigOptions } from "./ResolverFactory.js";
 type TsconfigCompilerOptions = {
 	/**
@@ -244,4 +247,3 @@ type BuildInputs = {
 	 */
 	cacheable: boolean;
 };
-declare const READ_FAILED: unique symbol;
