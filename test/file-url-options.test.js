@@ -610,7 +610,12 @@ describe("file: URL edge cases", () => {
 
 	it("should fail to resolve from an invalid file: URL parent", (t, done) => {
 		resolver.resolve({}, "file:///a%2F", "./b.js", {}, (err) => {
-			assert.ok(err instanceof Error);
+			// Node's own error: Jest gives tests a separate `Error`, so no
+			// `instanceof` check.
+			assert.strictEqual(
+				/** @type {NodeJS.ErrnoException} */ (err).code,
+				"ERR_INVALID_FILE_URL_PATH",
+			);
 			done();
 		});
 	});
