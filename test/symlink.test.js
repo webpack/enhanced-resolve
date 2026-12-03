@@ -324,6 +324,7 @@ describe("symlink", () => {
 			});
 		});
 
+		// Windows joins `..` in a link target lexically, POSIX follows the link
 		describe("with a link target that goes up through another symlink", () => {
 			// One directory per case: the default resolver caches the file system
 			const root = path.join(__dirname, "temp-up-symlinks");
@@ -388,6 +389,8 @@ describe("symlink", () => {
 				],
 			];
 
+			if (isWindows) return;
+
 			for (const [
 				i,
 				[name, request, expected, dirs, files, links],
@@ -449,13 +452,13 @@ describe("symlink", () => {
 				remove(selfPath);
 			});
 
-			it("should fail instead of growing the path", (t, done) => {
+			it("should fail without following the link again", (t, done) => {
 				const resolver = resolve.create({
 					mainFields: ["module", "main"],
 				});
 				resolver(selfPath, "pkg", (err) => {
 					assert.ok(err);
-					assert.ok(/Recursion in resolving/.test(err.message), err.message);
+					assert.ok(/Can't resolve 'pkg'/.test(err.message), err.message);
 					done();
 				});
 			});

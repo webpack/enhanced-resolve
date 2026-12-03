@@ -2,6 +2,7 @@
 
 const assert = require("assert");
 const fs = require("fs");
+const { Volume } = require("memfs");
 const { CachedInputFileSystem, ResolverFactory } = require("../");
 const { describe, it } = require("./_runner");
 
@@ -46,5 +47,23 @@ describe("mainFields normalization", () => {
 		assert.deepStrictEqual(r.options.mainFields, [
 			{ name: ["a", "b"], forceRelative: true },
 		]);
+	});
+
+	it("follows a main field into a nested package with its own main field", () => {
+		const r = ResolverFactory.createResolver({
+			// @ts-expect-error for tests
+			fileSystem: Volume.fromJSON({
+				"/node_modules/pkg/package.json": JSON.stringify({ main: "./dist" }),
+				"/node_modules/pkg/dist/package.json": JSON.stringify({
+					main: "./main.js",
+				}),
+				"/node_modules/pkg/dist/main.js": "",
+			}),
+			useSyncFileSystemCalls: true,
+		});
+		assert.strictEqual(
+			r.resolveSync({}, "/", "pkg"),
+			"/node_modules/pkg/dist/main.js",
+		);
 	});
 });

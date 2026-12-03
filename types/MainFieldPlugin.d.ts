@@ -22,7 +22,7 @@ declare class MainFieldPlugin {
 	apply(resolver: Resolver): void;
 }
 declare namespace MainFieldPlugin {
-	export { MainFieldOptions };
+	export { MainFieldOptions, MainFieldParent, MainFieldRequest };
 }
 import type Resolver from "./Resolver.js";
 declare const NO_MAIN: unique symbol;
@@ -30,3 +30,16 @@ type MainFieldOptions = {
 	name: string | string[];
 	forceRelative: boolean;
 };
+type MainFieldParent = {
+	root: string;
+	data: Resolver.JsonObject;
+	next: MainFieldParent | undefined;
+};
+type MainFieldRequest = Resolver.ResolveRequest & {
+	[alreadyTriedMainField]?: string;
+	[mainFieldParents]?: MainFieldParent;
+};
+/** @import Resolver, { JsonObject, ResolveRequest, ResolveStepHook } from "./Resolver.js" */
+/** @typedef {{ name: string | string[], forceRelative: boolean }} MainFieldOptions */
+declare const alreadyTriedMainField: unique symbol;
+declare const mainFieldParents: unique symbol;
