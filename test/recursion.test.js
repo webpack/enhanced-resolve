@@ -84,7 +84,10 @@ describe("recursion detection", () => {
 		it("should fail with a recursion error", (t, done) => {
 			createResolver(false).resolve({}, fixtures, "a", {}, (err) => {
 				assert.ok(err);
-				assert.match(err.message, /Recursion in resolving \(more than 256/);
+				assert.ok(
+					/Recursion in resolving \(more than 256/.test(err.message),
+					err.message,
+				);
 				assert.strictEqual(
 					/** @type {Error & { recursion?: boolean }} */ (err).recursion,
 					true,

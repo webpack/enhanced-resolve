@@ -11,6 +11,21 @@ const { afterEach, beforeEach, describe, it } = require("./_runner");
 
 const tempPath = path.join(__dirname, "temp");
 
+/**
+ * `fs.rmSync` needs Node.js 14.14, older runtimes run this suite too.
+ * @param {string} target file or directory to remove
+ */
+const remove = (target) => {
+	if (fs.lstatSync(target).isDirectory()) {
+		for (const name of fs.readdirSync(target)) {
+			remove(path.join(target, name));
+		}
+		fs.rmdirSync(target);
+	} else {
+		fs.unlinkSync(target);
+	}
+};
+
 describe("symlink", () => {
 	let isAdmin = true;
 	try {
@@ -396,7 +411,7 @@ describe("symlink", () => {
 					});
 
 					afterEach(() => {
-						fs.rmSync(root, { recursive: true, force: true });
+						remove(root);
 					});
 
 					it("should resolve like the file system", (t, done) => {
@@ -431,7 +446,7 @@ describe("symlink", () => {
 			});
 
 			afterEach(() => {
-				fs.rmSync(selfPath, { recursive: true, force: true });
+				remove(selfPath);
 			});
 
 			it("should fail instead of growing the path", (t, done) => {
@@ -440,7 +455,7 @@ describe("symlink", () => {
 				});
 				resolver(selfPath, "pkg", (err) => {
 					assert.ok(err);
-					assert.match(err.message, /Recursion in resolving/);
+					assert.ok(/Recursion in resolving/.test(err.message), err.message);
 					done();
 				});
 			});
