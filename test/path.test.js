@@ -219,6 +219,20 @@ describe("util/path dirname", () => {
 });
 
 describe("util/path cachedJoin", () => {
+	it("should start over once it holds 16384 entries", () => {
+		const cachedJoin = createCachedJoin();
+		for (let i = 0; i <= 16384; i++) cachedJoin.fn("/root", `f${i}`);
+		// The last join cleared the cache and kept only itself
+		assert.strictEqual(cachedJoin.cache.size, 1);
+		assert.strictEqual(
+			/** @type {Map<string, string | undefined>} */ (
+				cachedJoin.cache.get("/root")
+			).size,
+			1,
+		);
+		assert.strictEqual(cachedJoin.fn("/root", "f0"), "/root/f0");
+	});
+
 	it("returns the same value on cache hit", () => {
 		const cachedJoin = createCachedJoin().fn;
 		const a = cachedJoin("/root", "a/b");
@@ -238,6 +252,13 @@ describe("util/path cachedJoin", () => {
 });
 
 describe("util/path cachedDirname", () => {
+	it("should start over once it holds 16384 entries", () => {
+		const cachedDirname = createCachedDirname();
+		for (let i = 0; i <= 16384; i++) cachedDirname.fn(`/d/f${i}`);
+		assert.strictEqual(cachedDirname.cache.size, 1);
+		assert.strictEqual(cachedDirname.fn("/d/f0"), "/d");
+	});
+
 	it("returns the same value on cache hit", () => {
 		const cachedDirname = createCachedDirname().fn;
 		const a = cachedDirname("/cached/a/b");
@@ -248,6 +269,13 @@ describe("util/path cachedDirname", () => {
 });
 
 describe("util/path cachedBasename", () => {
+	it("should start over once it holds 16384 entries", () => {
+		const cachedBasename = createCachedBasename();
+		for (let i = 0; i <= 16384; i++) cachedBasename.fn(`/d/f${i}`);
+		assert.strictEqual(cachedBasename.cache.size, 1);
+		assert.strictEqual(cachedBasename.fn("/d/f0"), "f0");
+	});
+
 	it("returns the same value on cache hit", () => {
 		const cachedBasename = createCachedBasename().fn;
 		const a = cachedBasename("/cached/a/b");
