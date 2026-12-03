@@ -39,7 +39,7 @@ type MainFieldRequest = Resolver.ResolveRequest & {
 	[alreadyTriedMainField]?: string;
 	[mainFieldParents]?: MainFieldParent;
 };
-/** @import Resolver, { JsonObject, ResolveRequest, ResolveStepHook } from "./Resolver.js" */
+/** @import Resolver, { JsonObject, ResolveRequest, ResolveStepHook, WriteOnlySet } from "./Resolver.js" */
 /** @typedef {{ name: string | string[], forceRelative: boolean }} MainFieldOptions */
 declare const alreadyTriedMainField: unique symbol;
 declare const mainFieldParents: unique symbol;
