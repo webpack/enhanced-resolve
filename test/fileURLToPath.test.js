@@ -125,10 +125,20 @@ describe("fileURLToPath", () => {
 		);
 	});
 
-	// cspell:ignore aagokeh dqo историк
+	// cspell:ignore aagokeh dqo историк bcher bücher
 	const uncHostCases = [
 		["xn--h1aagokeh", "\\\\историк\\a"],
 		["a.xn--ls8h", "\\\\a.💩\\a"],
+		// an ASCII part before the last `-`
+		["xn--bcher-kva", "\\\\bücher\\a"],
+		// mapped to lowercase before decoding
+		["XN--BCHER-KVA", "\\\\bücher\\a"],
+		["Bücher", "\\\\bücher\\a"],
+		["ＡＢＣ", "\\\\abc\\a"],
+		// read as an IPv4 address
+		["0", "\\\\0.0.0.0\\a"],
+		// a code point no host may hold
+		["a@b", "\\\\\\a"],
 		// non-canonical punycode, which Node.js still decodes
 		["xn---dqo34k", "\\\\䫔䖱\\a"],
 		// decodes to U+0080, which UTS #46 refuses
@@ -137,9 +147,24 @@ describe("fileURLToPath", () => {
 		["xn--dca", "\\\\xn--dca\\a"],
 		// decodes past U+10FFFF
 		["xn--g4953g", "\\\\xn--g4953g\\a"],
+		// ends inside a number
+		["xn--9", "\\\\xn--9\\a"],
+		// holds a character that isn't a punycode digit
+		["xn--a-!", "\\\\xn--a-!\\a"],
 	];
 
-	describe("decodes the punycode of a UNC host as Node.js 24 does", () => {
+	/**
+	 * Tells whether the running URL parser accepts a host, as `url.domainToUnicode()` asks it to.
+	 * @param {string} hostname host
+	 * @returns {boolean} true when the hostname setter takes it
+	 */
+	const parserAcceptsHost = (hostname) => {
+		const url = new URL("ws://a");
+		url.hostname = hostname;
+		return url.hostname !== "a";
+	};
+
+	describe("decodes the host of a UNC path as Node.js 24 does", () => {
 		for (const [hostname, expected] of uncHostCases) {
 			it(`reads file://${hostname}/a`, () => {
 				// a URL-like object, since only newer URL parsers accept some of these hosts
@@ -149,11 +174,12 @@ describe("fileURLToPath", () => {
 					hostname,
 					pathname: "/a",
 				};
+				// like Node.js, a host the running URL parser refuses becomes empty
 				assert.strictEqual(
 					fileURLToPath(/** @type {URL} */ (/** @type {unknown} */ (url)), {
 						windows: true,
 					}),
-					expected,
+					parserAcceptsHost(hostname) ? expected : "\\\\\\a",
 				);
 			});
 		}

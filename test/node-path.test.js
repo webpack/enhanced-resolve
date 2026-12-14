@@ -166,6 +166,11 @@ describe("node-path", () => {
 			["a/b//", "b"],
 			["aaa", "a"],
 			["/b", "ab"],
+			// a drive, which only windows reads as a root
+			["C:/foo/bar.js", ".js"],
+			["C:"],
+			["C:foo"],
+			["c:/"],
 		];
 		for (const [input, suffix] of cases) {
 			it(`matches Node for ${JSON.stringify(input)} / ${JSON.stringify(suffix)}`, () => {
