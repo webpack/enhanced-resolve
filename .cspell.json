@@ -51,7 +51,9 @@
     "extensionless",
     "ENOENT",
     "hardlinks",
-    "denoland"
+    "denoland",
+    "akait",
+    "PHYSICALDRIVE"
   ],
   "ignorePaths": [
     "package.json",

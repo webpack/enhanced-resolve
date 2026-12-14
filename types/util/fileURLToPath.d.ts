@@ -1,11 +1,12 @@
 export = fileURLToPath;
 /**
- * @param {string | URL} path a `file:` URL string or `URL` instance
- * @param {{ windows?: boolean }=} options force the platform branch
- * @returns {string} the filesystem path
+ * Converts a `file:` URL to a path as `url.fileURLToPath()` does.
+ * @param {string | URL} fileUrl `file:` URL to convert
+ * @param {{ windows?: boolean }=} options whether to return a Windows path
+ * @returns {string} absolute path
  */
 declare function fileURLToPath(
-	path: string | URL,
+	fileUrl: string | URL,
 	options?:
 		| {
 				windows?: boolean;
