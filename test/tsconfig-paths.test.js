@@ -233,6 +233,29 @@ describe("TsconfigPathsPlugin", () => {
 		}, /Can't resolve 'does-not-exist'/);
 	});
 
+	for (const tsconfig of [true, "tsconfig.json"]) {
+		it(`reports a missing working directory for tsconfig ${JSON.stringify(tsconfig)} like a browser`, (t, done) => {
+			const resolver = ResolverFactory.createResolver({
+				fileSystem,
+				tsconfig,
+			});
+			const { cwd } = process;
+			// A browser has no working directory to find the tsconfig from
+			// eslint-disable-next-line jsdoc/reject-any-type
+			/** @type {any} */ (process).cwd = undefined;
+			try {
+				resolver.resolve({}, "", "test", {}, (err) => {
+					process.cwd = cwd;
+					assert.ok(err instanceof Error);
+					assert.match(err.message, /without a working directory/);
+					done();
+				});
+			} finally {
+				process.cwd = cwd;
+			}
+		});
+	}
+
 	it("resolveSync surfaces missing-tsconfig errors instead of fileSystem-not-sync", () => {
 		const resolver = ResolverFactory.createResolver({
 			fileSystem,
