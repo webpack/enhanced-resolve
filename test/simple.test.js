@@ -9,15 +9,17 @@ const { CachedInputFileSystem, ResolverFactory } = require("../");
 const { describe, it } = require("./_runner");
 
 const fixtures = path.join(__dirname, "fixtures");
+// The checkout can sit in a folder of any name, so read it instead of assuming
+const checkoutName = path.basename(path.join(__dirname, ".."));
 
 describe("simple", () => {
 	const pathsToIt = [
 		[__dirname, "../lib/index", "direct"],
 		[__dirname, "..", "as directory"],
-		[path.join(__dirname, "..", ".."), "./enhanced-resolve", "as module"],
+		[path.join(__dirname, "..", ".."), `./${checkoutName}`, "as module"],
 		[
 			path.join(__dirname, "..", ".."),
-			"./enhanced-resolve/lib/index",
+			`./${checkoutName}/lib/index`,
 			"in module",
 		],
 	];
