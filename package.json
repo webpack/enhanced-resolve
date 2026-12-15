@@ -13,8 +13,6 @@
   "browser": {
     "process": "./lib/util/process-browser.js",
     "module": "./lib/util/module-browser.js",
-    "path": "./lib/util/path-browser.js",
-    "url": "./lib/util/url-browser.js",
     "graceful-fs": "./lib/util/graceful-fs-browser.js"
   },
   "types": "types.d.ts",

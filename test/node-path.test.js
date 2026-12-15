@@ -3,12 +3,12 @@
 const assert = require("assert");
 
 const nodePath = require("path");
-const pathBrowser = require("../lib/util/path-browser");
+const nodePathPort = require("../lib/util/node-path");
 const { describe, it } = require("./_runner");
 
-// The browser shim must behave exactly like Node's `path` for the subset the
-// resolver relies on. Parity is asserted directly against Node's real module.
-describe("path-browser shim", () => {
+// The resolver's own `path` functions must behave exactly like Node's `path`.
+// Parity is asserted directly against Node's real module.
+describe("node-path", () => {
 	const posixCases = [
 		"",
 		".",
@@ -90,13 +90,16 @@ describe("path-browser shim", () => {
 		["../C:", ".\\..\\C:"],
 		["foo\\bar:baz", "foo\\bar:baz"],
 		["./c:x", ".\\c:x"],
+		["\\\\.\\COM1:", "\\\\?\\COM1:\\"],
+		["CON", "CON"],
+		["COM1:", ".\\COM1:."],
 	];
 
 	describe("posix.normalize", () => {
 		for (const input of posixCases) {
 			it(`matches Node for ${JSON.stringify(input)}`, () => {
 				assert.strictEqual(
-					pathBrowser.posix.normalize(input),
+					nodePathPort.posix.normalize(input),
 					nodePath.posix.normalize(input),
 				);
 			});
@@ -107,7 +110,7 @@ describe("path-browser shim", () => {
 		for (const input of win32Cases) {
 			it(`matches Node for ${JSON.stringify(input)}`, () => {
 				assert.strictEqual(
-					pathBrowser.win32.normalize(input),
+					nodePathPort.win32.normalize(input),
 					nodePath.win32.normalize(input),
 				);
 			});
@@ -117,7 +120,7 @@ describe("path-browser shim", () => {
 	describe("win32.normalize device paths and colon guard (pinned to Node 22)", () => {
 		for (const [input, expected] of win32Pinned) {
 			it(`normalizes ${JSON.stringify(input)}`, () => {
-				assert.strictEqual(pathBrowser.win32.normalize(input), expected);
+				assert.strictEqual(nodePathPort.win32.normalize(input), expected);
 			});
 		}
 	});
@@ -126,7 +129,7 @@ describe("path-browser shim", () => {
 		for (const input of posixCases) {
 			it(`matches Node for ${JSON.stringify(input)}`, () => {
 				assert.strictEqual(
-					pathBrowser.posix.dirname(input),
+					nodePathPort.posix.dirname(input),
 					nodePath.posix.dirname(input),
 				);
 			});
@@ -137,7 +140,7 @@ describe("path-browser shim", () => {
 		for (const input of win32Cases) {
 			it(`matches Node for ${JSON.stringify(input)}`, () => {
 				assert.strictEqual(
-					pathBrowser.win32.dirname(input),
+					nodePathPort.win32.dirname(input),
 					nodePath.win32.dirname(input),
 				);
 			});
@@ -163,27 +166,24 @@ describe("path-browser shim", () => {
 			["a/b//", "b"],
 			["aaa", "a"],
 			["/b", "ab"],
+			// a drive, which only windows reads as a root
+			["C:/foo/bar.js", ".js"],
+			["C:"],
+			["C:foo"],
+			["c:/"],
 		];
 		for (const [input, suffix] of cases) {
 			it(`matches Node for ${JSON.stringify(input)} / ${JSON.stringify(suffix)}`, () => {
 				assert.strictEqual(
-					pathBrowser.basename(input, suffix),
+					nodePathPort.posix.basename(input, suffix),
 					nodePath.posix.basename(input, suffix),
+				);
+				const windowsInput = input.replace(/\//g, "\\");
+				assert.strictEqual(
+					nodePathPort.win32.basename(windowsInput, suffix),
+					nodePath.win32.basename(windowsInput, suffix),
 				);
 			});
 		}
-	});
-
-	// Documented limitation: reserved Windows device names (CON, COM1, …) are not
-	// special-cased, so `\\.\COM1:` differs from Node (which rewrites it to
-	// `\\?\COM1:\`). Browser-impossible and never routed here. Pinned to the
-	// shim's own output so any unintended change is caught.
-	describe("win32.normalize reserved device name (documented divergence)", () => {
-		it("does not special-case \\\\.\\COM1:", () => {
-			assert.strictEqual(
-				pathBrowser.win32.normalize("\\\\.\\COM1:"),
-				"\\\\.\\COM1:",
-			);
-		});
 	});
 });

@@ -566,7 +566,15 @@ describe("util/path alignment with node's path module", () => {
 
 	const requests = ["b", "./b", "../b", "b/c"];
 
+	// Node.js before 20 adds a trailing separator after a DOS device root
+	// (`\\.\b` → `\\.\b\`); `util/path` follows the newer answer.
+	const nodeKeepsDeviceRoot =
+		nodePath.win32.normalize("\\\\.\\b") === "\\\\.\\b";
+
 	const assertMatchesNode = (maybePath) => {
+		if (!nodeKeepsDeviceRoot && /^[\\/]{2}[.?](?:[\\/]|$)/.test(maybePath)) {
+			return;
+		}
 		const flavor = nodeFlavor(maybePath);
 		const subject = JSON.stringify(maybePath);
 		assert.strictEqual(

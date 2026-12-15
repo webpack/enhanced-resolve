@@ -125,14 +125,161 @@ describe("fileURLToPath", () => {
 		);
 	});
 
-	// Documented deviation: Node runs UNC hosts through domainToUnicode
-	// (punycode); this helper keeps the host as-is. Identical for ASCII hosts,
-	// differing only for rare internationalized UNC hosts.
-	// cspell:ignore aagokeh
-	it("keeps a punycode UNC host as-is (deviation from Node)", () => {
+	// cspell:ignore aagokeh dqo историк bcher bücher
+	const uncHostCases = [
+		["xn--h1aagokeh", "\\\\историк\\a"],
+		["a.xn--ls8h", "\\\\a.💩\\a"],
+		// an ASCII part before the last `-`
+		["xn--bcher-kva", "\\\\bücher\\a"],
+		// mapped to lowercase before decoding
+		["XN--BCHER-KVA", "\\\\bücher\\a"],
+		["Bücher", "\\\\bücher\\a"],
+		["ＡＢＣ", "\\\\abc\\a"],
+		// read as an IPv4 address
+		["0", "\\\\0.0.0.0\\a"],
+		// a code point no host may hold
+		["a@b", "\\\\\\a"],
+		// non-canonical punycode, which Node.js still decodes
+		["xn---dqo34k", "\\\\䫔䖱\\a"],
+		// decodes to U+0080, which UTS #46 refuses
+		["xn--abc", "\\\\xn--abc\\a"],
+		// decodes to the mapped `É`
+		["xn--dca", "\\\\xn--dca\\a"],
+		// decodes past U+10FFFF
+		["xn--g4953g", "\\\\xn--g4953g\\a"],
+		// ends inside a number
+		["xn--9", "\\\\xn--9\\a"],
+		// holds a character that isn't a punycode digit
+		["xn--a-!", "\\\\xn--a-!\\a"],
+	];
+
+	/**
+	 * Tells whether the running URL parser accepts a host, as `url.domainToUnicode()` asks it to.
+	 * @param {string} hostname host
+	 * @returns {boolean} true when the hostname setter takes it
+	 */
+	const parserAcceptsHost = (hostname) => {
+		const url = new URL("ws://a");
+		url.hostname = hostname;
+		return url.hostname !== "a";
+	};
+
+	describe("decodes the host of a UNC path as Node.js 24 does", () => {
+		for (const [hostname, expected] of uncHostCases) {
+			it(`reads file://${hostname}/a`, () => {
+				// a URL-like object, since only newer URL parsers accept some of these hosts
+				const url = {
+					href: `file://${hostname}/a`,
+					protocol: "file:",
+					hostname,
+					pathname: "/a",
+				};
+				// like Node.js, a host the running URL parser refuses becomes empty
+				assert.strictEqual(
+					fileURLToPath(/** @type {URL} */ (/** @type {unknown} */ (url)), {
+						windows: true,
+					}),
+					parserAcceptsHost(hostname) ? expected : "\\\\\\a",
+				);
+			});
+		}
+	});
+
+	it("reads an href with dot segments as the URL parser does", () => {
 		assert.strictEqual(
-			fileURLToPath("file://xn--h1aagokeh/a", { windows: true }),
-			"\\\\xn--h1aagokeh\\a",
+			fileURLToPath("file:///a/./b/../c", { windows: false }),
+			"/a/c",
 		);
+	});
+
+	const errorCases = [
+		[
+			"file:///a%2fb",
+			false,
+			"ERR_INVALID_FILE_URL_PATH",
+			"File URL path must not include encoded / characters",
+			"file:///a%2fb",
+		],
+		[
+			"file:///C:/a%5cb",
+			true,
+			"ERR_INVALID_FILE_URL_PATH",
+			"File URL path must not include encoded \\ or / characters",
+			"file:///C:/a%5cb",
+		],
+		[
+			"file:///foo",
+			true,
+			"ERR_INVALID_FILE_URL_PATH",
+			"File URL path must be absolute",
+			"file:///foo",
+		],
+		[
+			"https://example.com/x",
+			false,
+			"ERR_INVALID_URL_SCHEME",
+			"The URL must be of scheme file",
+			undefined,
+		],
+		[
+			"file://host/x",
+			false,
+			"ERR_INVALID_FILE_URL_HOST",
+			`File URL host must be "localhost" or empty on ${process.platform}`,
+			undefined,
+		],
+	];
+
+	describe("throws the errors of Node.js", () => {
+		for (const [input, windows, code, message, errorInput] of errorCases) {
+			it(`throws ${code} for ${input}`, () => {
+				assert.throws(
+					() =>
+						fileURLToPath(/** @type {string} */ (input), {
+							windows: /** @type {boolean} */ (windows),
+						}),
+					(err) =>
+						err instanceof TypeError &&
+						/** @type {TypeError & { code: string }} */ (err).code === code &&
+						err.message === message &&
+						/** @type {TypeError & { input?: string }} */ (err).input ===
+							errorInput,
+				);
+			});
+		}
+	});
+
+	const receivedCases = [
+		[undefined, "undefined"],
+		[null, "null"],
+		[1, "type number (1)"],
+		[-0, "type number (-0)"],
+		[BigInt(2), "type bigint (2n)"],
+		[true, "type boolean (true)"],
+		[Symbol("s"), "type symbol (Symbol(s))"],
+		[function named() {}, "function named"],
+		[{ href: "file:///a" }, "an instance of Object"],
+		[Object.create(null), "[Object: null prototype] {}"],
+		[Object.assign(Object.create(null), { a: 1 }), "[Object: null prototype]"],
+		[{ constructor: "x" }, "[Object]"],
+		[{ constructor: { name: "" } }, "[Object]"],
+		[new (class {})(), "{}"],
+	];
+
+	describe("refuses a value that is no URL as Node.js does", () => {
+		for (const [value, received] of receivedCases) {
+			it(`describes ${received}`, () => {
+				assert.throws(
+					() =>
+						fileURLToPath(/** @type {URL} */ (/** @type {unknown} */ (value))),
+					(err) =>
+						err instanceof TypeError &&
+						/** @type {TypeError & { code: string }} */ (err).code ===
+							"ERR_INVALID_ARG_TYPE" &&
+						err.message ===
+							`The "path" argument must be of type string or an instance of URL. Received ${received}`,
+				);
+			});
+		}
 	});
 });
