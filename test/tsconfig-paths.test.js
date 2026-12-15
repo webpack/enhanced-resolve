@@ -3037,6 +3037,21 @@ describe("TsconfigPathsPlugin rare paths", () => {
 		});
 	});
 
+	it("should pass on an error from the upward tsconfig search", (t, done) => {
+		const { resolver } = create({ "/p/src/x.ts": "" }, undefined);
+		const plugin = new TsconfigPathsPlugin(true);
+		const error = new Error("search failed");
+		plugin._findTsconfigUpward = (_resolver, _startDir, callback) =>
+			callback(error);
+		/** @type {import("../").ResolveRequest} */
+		const request = { path: "/p/src", request: "@/x" };
+		plugin._getTsconfigPathsMap(resolver, request, {}, (err) => {
+			assert.strictEqual(err, error);
+			assert.strictEqual(request.tsconfigPathsMap, null);
+			done();
+		});
+	});
+
 	it("should pass on a config error of a module request", (t, done) => {
 		const { resolver } = create({}, "/p/tsconfig.json");
 		resolver
