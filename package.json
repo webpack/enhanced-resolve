@@ -11,7 +11,6 @@
   "author": "Tobias Koppers @sokra",
   "main": "lib/index.js",
   "browser": {
-    "process": "./lib/util/process-browser.js",
     "module": "./lib/util/module-browser.js",
     "graceful-fs": "./lib/util/graceful-fs-browser.js"
   },

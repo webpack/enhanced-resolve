@@ -5,7 +5,6 @@ const fs = require("fs");
 const path = require("path");
 const resolve = require("../");
 const { findPackageIds, parsePackageMap } = require("../lib/util/packageMap");
-const requireFresh = require("./_requireFresh");
 const { after, describe, it } = require("./_runner");
 
 const fixture = path.resolve(__dirname, "fixtures", "package-map");
@@ -268,38 +267,32 @@ describe("package map", () => {
 		});
 
 		it("should need an absolute config file without a working directory", () => {
-			// `lib` reads `require("process")`, which differs from the global in jest
-			// eslint-disable-next-line n/prefer-global/process
-			const nodeProcess = require("process");
-
-			const originalCwd = nodeProcess.cwd;
-			/** @type {typeof import("../lib/ResolverFactory")} */
-			let FreshFactory;
+			const { cwd } = process;
 			try {
-				// Read once when the module loads, as in a browser without `cwd`
+				// A browser has no working directory to read
 				// eslint-disable-next-line jsdoc/reject-any-type
-				/** @type {any} */ (nodeProcess).cwd = undefined;
-				FreshFactory = /** @type {typeof import("../lib/ResolverFactory")} */ (
-					requireFresh("../lib/ResolverFactory")
+				/** @type {any} */ (process).cwd = undefined;
+				assert.throws(
+					() =>
+						resolve.ResolverFactory.createResolver({
+							fileSystem: fs,
+							packageMap: "./package-map.json",
+						}),
+					{
+						message:
+							"The 'packageMap' option needs an absolute 'configFile' in an environment without a working directory",
+					},
+				);
+				// An absolute one needs no working directory
+				assert.doesNotThrow(() =>
+					resolve.ResolverFactory.createResolver({
+						fileSystem: fs,
+						packageMap: configFile,
+					}),
 				);
 			} finally {
-				nodeProcess.cwd = originalCwd;
+				process.cwd = cwd;
 			}
-			assert.throws(
-				() =>
-					FreshFactory.createResolver({
-						fileSystem: fs,
-						packageMap: "./package-map.json",
-					}),
-				{
-					message:
-						"The 'packageMap' option needs an absolute 'configFile' in an environment without a working directory",
-				},
-			);
-			// An absolute one needs no working directory
-			assert.doesNotThrow(() =>
-				FreshFactory.createResolver({ fileSystem: fs, packageMap: configFile }),
-			);
 		});
 
 		it("should reject a non-file url", () => {
