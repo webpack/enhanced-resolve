@@ -1,5 +1,15 @@
 # enhanced-resolve
 
+## 5.27.3
+
+### Patch Changes
+
+- Replace the Node.js `path` and `url` built-ins with own helpers, so a browser bundle needs no stand-in for them. (by [@alexander-akait](https://github.com/alexander-akait) in [#740](https://github.com/webpack/enhanced-resolve/pull/740))
+
+- Replace the Node.js `process` built-in with own helpers, so a browser bundle needs no stand-in for it, and report a missing working directory for the `tsconfig` option instead of throwing a `TypeError` in a browser. (by [@alexander-akait](https://github.com/alexander-akait) in [#742](https://github.com/webpack/enhanced-resolve/pull/742))
+
+- Speed up symlink resolution by reading every ancestor link at once. (by [@g4lb](https://github.com/g4lb) in [#738](https://github.com/webpack/enhanced-resolve/pull/738))
+
 ## 5.27.2
 
 ### Patch Changes
