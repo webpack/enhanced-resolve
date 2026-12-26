@@ -1,6 +1,7 @@
 # enhanced-resolve
 
 [![npm][npm]][npm-url]
+[![Socket Badge][socket-badge]][socket-badge-url]
 [![Build Status][build-status]][build-status-url]
 [![codecov][codecov-badge]][codecov-url]
 [![Install Size][size]][size-url]
@@ -910,6 +911,8 @@ MIT (https://www.opensource.org/licenses/mit-license.php)
 
 [npm]: https://img.shields.io/npm/v/enhanced-resolve.svg
 [npm-url]: https://www.npmjs.com/package/enhanced-resolve
+[socket-badge]: https://badge.socket.dev/npm/package/enhanced-resolve
+[socket-badge-url]: https://socket.dev/npm/package/enhanced-resolve
 [build-status]: https://github.com/webpack/enhanced-resolve/actions/workflows/test.yml/badge.svg
 [build-status-url]: https://github.com/webpack/enhanced-resolve/actions
 [codecov-badge]: https://codecov.io/gh/webpack/enhanced-resolve/branch/main/graph/badge.svg?token=6B6NxtsZc3
