@@ -623,7 +623,7 @@ describe("SymlinkPlugin with lstat", () => {
 			assert.deepStrictEqual(callsOn(calls, "/p/f.js"), ["lstat /p/f.js"]);
 			assert.deepStrictEqual(
 				calls.filter((call) => call.startsWith("readlink ")),
-				[],
+				["readlink /p", "readlink /"],
 			);
 			assert.ok(fileDependencies.has("/p/f.js"));
 			done();
