@@ -565,3 +565,152 @@ describe("SymlinkPlugin errors", () => {
 		});
 	});
 });
+
+describe("SymlinkPlugin with lstat", () => {
+	const names = ["stat", "lstat", "readlink", "readFile", "readdir"];
+
+	/**
+	 * @typedef {(file: string, ...args: unknown[]) => unknown} Method
+	 */
+
+	/**
+	 * @param {InstanceType<typeof Volume>} volume file system to wrap
+	 * @param {string[]} calls receives `<method> <path>` per call
+	 * @param {string[]=} omit methods left out of the wrapper
+	 * @returns {Record<string, Method>} wrapper
+	 */
+	const record = (volume, calls, omit = []) => {
+		/** @type {Record<string, Method>} */
+		const wrapper = {};
+		const methods = /** @type {Record<string, Method>} */ (
+			/** @type {unknown} */ (volume)
+		);
+		for (const name of names) {
+			if (omit.includes(name)) continue;
+			for (const method of [name, `${name}Sync`]) {
+				wrapper[method] = (file, ...args) => {
+					calls.push(`${name} ${file}`);
+					return methods[method].call(volume, file, ...args);
+				};
+			}
+		}
+		return wrapper;
+	};
+
+	/**
+	 * @param {string[]} calls recorded calls
+	 * @param {string} file path
+	 * @returns {string[]} calls on that path
+	 */
+	const callsOn = (calls, file) =>
+		calls.filter((call) => call.endsWith(` ${file}`));
+
+	it("should read a file that isn't a link with one cached lstat", (t, done) => {
+		const calls = [];
+		const fileSystem = new resolve.CachedInputFileSystem(
+			// @ts-expect-error for tests
+			record(Volume.fromJSON({ "/p/f.js": "" }), calls),
+			4000,
+		);
+		const resolver = resolve.ResolverFactory.createResolver({
+			fileSystem,
+			extensions: [".js"],
+		});
+		const fileDependencies = new Set();
+		resolver.resolve({}, "/p", "./f", { fileDependencies }, (err, result) => {
+			if (err) return done(err);
+			assert.strictEqual(result, "/p/f.js");
+			assert.deepStrictEqual(callsOn(calls, "/p/f.js"), ["lstat /p/f.js"]);
+			assert.deepStrictEqual(
+				calls.filter((call) => call.startsWith("readlink ")),
+				[],
+			);
+			assert.ok(fileDependencies.has("/p/f.js"));
+			done();
+		});
+	});
+
+	it("should follow a link to a file", (t, done) => {
+		const calls = [];
+		const volume = Volume.fromJSON({ "/p/f.js": "" });
+		volume.symlinkSync("/p/f.js", "/p/l.js");
+		const fileSystem = new resolve.CachedInputFileSystem(
+			// @ts-expect-error for tests
+			record(volume, calls),
+			4000,
+		);
+		const resolver = resolve.ResolverFactory.createResolver({ fileSystem });
+		resolver.resolve({}, "/p", "./l.js", {}, (err, result) => {
+			if (err) return done(err);
+			assert.strictEqual(result, "/p/f.js");
+			assert.deepStrictEqual(callsOn(calls, "/p/l.js"), [
+				"lstat /p/l.js",
+				"stat /p/l.js",
+				"readlink /p/l.js",
+			]);
+			done();
+		});
+	});
+
+	it("should fail a link to a directory where a file is expected", () => {
+		const volume = Volume.fromJSON({ "/p/d/.keep": "" });
+		volume.symlinkSync("/p/d", "/p/l.js");
+		const resolver = resolve.ResolverFactory.createResolver({
+			// @ts-expect-error for tests
+			fileSystem: record(volume, []),
+			useSyncFileSystemCalls: true,
+			mainFiles: [],
+		});
+		assert.throws(
+			() => resolver.resolveSync({}, "/p", "./l.js"),
+			/Can't resolve '\.\/l\.js'/,
+		);
+	});
+
+	it("should follow a link with a file system without lstat", () => {
+		const calls = [];
+		const volume = Volume.fromJSON({ "/p/f.js": "" });
+		volume.symlinkSync("/p/f.js", "/p/l.js");
+		const resolver = resolve.ResolverFactory.createResolver({
+			// @ts-expect-error for tests
+			fileSystem: record(volume, calls, ["lstat"]),
+			useSyncFileSystemCalls: true,
+		});
+		assert.strictEqual(resolver.resolveSync({}, "/p", "./l.js"), "/p/f.js");
+		assert.deepStrictEqual(callsOn(calls, "/p/l.js"), [
+			"stat /p/l.js",
+			"readlink /p/l.js",
+		]);
+	});
+
+	it("should follow a link when lstat doesn't tell links apart", () => {
+		const calls = [];
+		const volume = Volume.fromJSON({ "/p/f.js": "" });
+		volume.symlinkSync("/p/f.js", "/p/l.js");
+		const fileSystem = record(volume, calls);
+		/**
+		 * @param {string} file path
+		 * @returns {{ isFile: () => boolean, isDirectory: () => boolean }} stats
+		 */
+		fileSystem.lstatSync = (file) => {
+			calls.push(`lstat ${file}`);
+			const stat = volume.statSync(file);
+			return {
+				isFile: () => stat.isFile(),
+				isDirectory: () => stat.isDirectory(),
+			};
+		};
+		const resolver = resolve.ResolverFactory.createResolver({
+			// @ts-expect-error for tests
+			fileSystem,
+			useSyncFileSystemCalls: true,
+		});
+		assert.strictEqual(resolver.resolveSync({}, "/p", "./l.js"), "/p/f.js");
+		assert.deepStrictEqual(callsOn(calls, "/p/l.js"), [
+			"lstat /p/l.js",
+			"stat /p/l.js",
+			"lstat /p/l.js",
+			"readlink /p/l.js",
+		]);
+	});
+});
