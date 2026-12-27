@@ -713,4 +713,57 @@ describe("SymlinkPlugin with lstat", () => {
 			"readlink /p/l.js",
 		]);
 	});
+	it("should read a file with stat when lstat fails on it", () => {
+		const calls = [];
+		const volume = Volume.fromJSON({ "/p/f.js": "" });
+		const fileSystem = record(volume, calls);
+		/**
+		 * @param {string} file path
+		 * @returns {never} never
+		 */
+		fileSystem.lstatSync = (file) => {
+			calls.push(`lstat ${file}`);
+			const err = /** @type {NodeJS.ErrnoException} */ (
+				new Error(`ENOSYS: function not implemented, lstat '${file}'`)
+			);
+			err.code = "ENOSYS";
+			throw err;
+		};
+		const resolver = resolve.ResolverFactory.createResolver({
+			// @ts-expect-error for tests
+			fileSystem,
+			useSyncFileSystemCalls: true,
+		});
+		assert.strictEqual(resolver.resolveSync({}, "/p", "./f.js"), "/p/f.js");
+		assert.deepStrictEqual(callsOn(calls, "/p/f.js"), [
+			"lstat /p/f.js",
+			"stat /p/f.js",
+			"lstat /p/f.js",
+			"readlink /p/f.js",
+		]);
+	});
+
+	it("should read a file with stat when lstat returns nothing", () => {
+		const volume = Volume.fromJSON({ "/p/f.js": "" });
+		const fileSystem = record(volume, []);
+		fileSystem.lstatSync = () => undefined;
+		const resolver = resolve.ResolverFactory.createResolver({
+			// @ts-expect-error for tests
+			fileSystem,
+			useSyncFileSystemCalls: true,
+		});
+		assert.strictEqual(resolver.resolveSync({}, "/p", "./f.js"), "/p/f.js");
+	});
+
+	it("should miss a file that lstat doesn't find without calling stat", () => {
+		const calls = [];
+		const resolver = resolve.ResolverFactory.createResolver({
+			// @ts-expect-error for tests
+			fileSystem: record(Volume.fromJSON({ "/p/f.js": "" }), calls),
+			useSyncFileSystemCalls: true,
+			extensions: [".ts", ".js"],
+		});
+		assert.strictEqual(resolver.resolveSync({}, "/p", "./f"), "/p/f.js");
+		assert.deepStrictEqual(callsOn(calls, "/p/f.ts"), ["lstat /p/f.ts"]);
+	});
 });
