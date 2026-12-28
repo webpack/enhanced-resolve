@@ -135,7 +135,7 @@ declare class TsconfigPathsPlugin {
 	 * @param {Set<string>} fileDependencies the file dependencies
 	 * @param {ReferencedProject[]} projects the list to fill, in the order the references are listed
 	 * @param {(err: Error | null) => void} callback callback
-	 * @param {Set<string>=} visitedRefPaths visited reference config paths (for circular reference detection)
+	 * @param {Map<string, ReferencedProject>=} loadedProjects projects by config path, so that each one loads once
 	 * @returns {void}
 	 */
 	_loadTsconfigReferences(
@@ -145,7 +145,7 @@ declare class TsconfigPathsPlugin {
 		fileDependencies: Set<string>,
 		projects: ReferencedProject[],
 		callback: (err: Error | null) => void,
-		visitedRefPaths?: Set<string> | undefined,
+		loadedProjects?: Map<string, ReferencedProject> | undefined,
 	): void;
 	/**
 	 * Load tsconfig.json with extends support

@@ -2746,6 +2746,117 @@ describe("TsconfigPathsPlugin", () => {
 			check("./link/tsconfig.app.json", "app", ["app/src", "app/link/src"]);
 			// the main config itself is loaded through a symlink
 			check("./tsconfig.app.json", "alias", ["alias/src", "app/src"]);
+			// both go through a symlink, a different one each
+			check("./link/tsconfig.app.json", "alias", [
+				"alias/src",
+				"alias/link/src",
+				"app/src",
+			]);
+		});
+
+		it("should order references the same whichever file loads first", (t, done) => {
+			const root = writeFiles({
+				"tsconfig.json": {
+					references: [
+						{ path: "./a.json" },
+						{ path: "./b.json" },
+						{ path: "./c.json" },
+					],
+				},
+				"a.json": {
+					compilerOptions: { paths: {} },
+					references: [{ path: "./c.json" }],
+				},
+				"b.json": { compilerOptions: { paths: { "@/*": ["./b/*"] } } },
+				"c.json": { compilerOptions: { paths: { "@/*": ["./c/*"] } } },
+				"b/x.ts": "",
+				"c/x.ts": "",
+			});
+			const slow = ["none", "a.json", "b.json", "c.json"];
+			const next = () => {
+				if (slow.length === 0) return done();
+				const name = /** @type {string} */ (slow.shift());
+				const resolver = ResolverFactory.createResolver({
+					fileSystem: new Proxy(fs, {
+						get(target, key) {
+							const method = Reflect.get(target, key);
+							if (key !== "readFile") return method;
+							return (
+								/** @type {string} */ file,
+								/** @type {unknown[]} */ ...args
+							) => {
+								const delay = path.basename(file) === name ? 20 : 0;
+								setTimeout(() => method(file, ...args), delay);
+							};
+						},
+					}),
+					extensions: [".ts"],
+					tsconfig: {
+						configFile: path.join(root, "tsconfig.json"),
+						references: "auto",
+					},
+				});
+				resolver.resolve({}, root, "@/x", {}, (err, result) => {
+					if (err) return done(err);
+					// a.json references c.json, so c.json comes before b.json
+					assert.strictEqual(result, path.join(root, "c", "x.ts"), name);
+					next();
+				});
+			};
+			next();
+		});
+
+		it("should load a config file behind a symlink on Windows paths", (t, done) => {
+			const root = writeFiles({
+				"tsconfig.json": { references: [{ path: "./link/app.json" }] },
+				"real/app.json": { compilerOptions: { paths: { "@/*": ["./src/*"] } } },
+				"real/src/x.ts": "",
+			});
+			fs.symlinkSync(
+				path.join(root, "real"),
+				path.join(root, "link"),
+				"junction",
+			);
+			/**
+			 * @param {string} name a path under C:\\repo
+			 * @returns {string} the path in the temporary directory
+			 */
+			const onDisk = (name) =>
+				path.join(root, ...name.slice("C:\\repo".length).split("\\"));
+			// The files above, seen as C:\\repo
+			const fileSystem = new Proxy(fs, {
+				get(target, key) {
+					const method = Reflect.get(target, key);
+					if (typeof method !== "function") return method;
+					return (
+						/** @type {string} */ name,
+						/** @type {unknown[]} */ ...args
+					) => {
+						if (key !== "realpath") return method(onDisk(name), ...args);
+						const callback =
+							/** @type {(err: Error | null, real?: string) => void} */
+							(args[args.length - 1]);
+						fs.realpath(onDisk(name), (err, real) => {
+							if (err) return callback(err);
+							const rest = path.relative(root, real).split(path.sep);
+							callback(null, path.win32.join("C:\\repo", ...rest));
+						});
+					};
+				},
+			});
+			const resolver = ResolverFactory.createResolver({
+				fileSystem,
+				extensions: [".ts"],
+				tsconfig: {
+					configFile: "C:\\repo\\tsconfig.json",
+					references: "auto",
+				},
+			});
+			resolver.resolve({}, "C:\\repo\\real", "@/x", {}, (err, result) => {
+				if (err) return done(err);
+				assert.strictEqual(result, "C:\\repo\\real\\src\\x.ts");
+				done();
+			});
 		});
 
 		it("should apply a symlinked reference under the symlink path too", () => {
