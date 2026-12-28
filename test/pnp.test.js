@@ -26,6 +26,17 @@ try {
 	// ignore
 }
 
+const removeRecursively = (target) => {
+	if (fs.lstatSync(target).isDirectory()) {
+		for (const name of fs.readdirSync(target)) {
+			removeRecursively(path.join(target, name));
+		}
+		fs.rmdirSync(target);
+	} else {
+		fs.unlinkSync(target);
+	}
+};
+
 describe("pnp", () => {
 	let pnpApi;
 	let resolverFuzzy;
@@ -307,7 +318,7 @@ describe("pnp", () => {
 			"m2/missing.js",
 			{},
 			(err, result) => {
-				fs.rmSync(project, { recursive: true, force: true });
+				removeRecursively(project);
 				assert.ok(err instanceof Error);
 				assert.match(err.message, /Can't resolve/);
 				assert.strictEqual(result, undefined);
@@ -330,7 +341,7 @@ describe("pnp", () => {
 			"m2",
 			{},
 			(err, result) => {
-				fs.rmSync(project, { recursive: true, force: true });
+				removeRecursively(project);
 				if (err) return done(err);
 				assert.deepStrictEqual(result, path.resolve(fixture, "pkg/main.js"));
 				done();
