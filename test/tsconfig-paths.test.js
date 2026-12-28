@@ -2697,6 +2697,57 @@ describe("TsconfigPathsPlugin", () => {
 			});
 		});
 
+		it("should keep the main paths where a config next to it adds its own", () => {
+			/**
+			 * @param {string} reference the reference in the main config
+			 * @param {string} configDir directory the main config is loaded from
+			 * @param {string[]} dirs directories to resolve from
+			 */
+			const check = (reference, configDir, dirs) => {
+				const root = fs.realpathSync(
+					writeFiles({
+						"app/tsconfig.json": {
+							compilerOptions: { paths: { "@main/*": ["./main/*"] } },
+							references: [{ path: reference }],
+						},
+						"app/tsconfig.app.json": {
+							compilerOptions: { paths: { "@app/*": ["./src/*"] } },
+						},
+						"app/main/a.ts": "",
+						"app/src/b.ts": "",
+					}),
+				);
+				const app = path.join(root, "app");
+				fs.symlinkSync(app, path.join(app, "link"), "junction");
+				fs.symlinkSync(app, path.join(root, "alias"), "junction");
+				const resolver = ResolverFactory.createResolver({
+					fileSystem: new CachedInputFileSystem(fs, 4000),
+					extensions: [".ts"],
+					tsconfig: {
+						configFile: path.join(root, configDir, "tsconfig.json"),
+						references: "auto",
+					},
+					useSyncFileSystemCalls: true,
+				});
+				for (const dir of dirs) {
+					const from = path.join(root, dir);
+					assert.strictEqual(
+						resolver.resolveSync({}, from, "@main/a"),
+						path.join(app, "main", "a.ts"),
+					);
+					assert.strictEqual(
+						resolver.resolveSync({}, from, "@app/b"),
+						path.join(app, "src", "b.ts"),
+					);
+				}
+			};
+
+			// the reference goes through a symlink into the main directory
+			check("./link/tsconfig.app.json", "app", ["app/src", "app/link/src"]);
+			// the main config itself is loaded through a symlink
+			check("./tsconfig.app.json", "alias", ["alias/src", "app/src"]);
+		});
+
 		it("should apply a symlinked reference under the symlink path too", () => {
 			const root = writeFiles({
 				"tsconfig.json": { references: [{ path: "./link" }] },
