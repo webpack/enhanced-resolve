@@ -2588,6 +2588,115 @@ describe("TsconfigPathsPlugin", () => {
 			);
 		});
 
+		describe("references that name a config file", () => {
+			/**
+			 * @param {string} root directory of the main tsconfig.json
+			 * @returns {(from: string, request: string) => string} resolves a request from a directory in `root`, relative to it
+			 */
+			const createResolve = (root) => {
+				const resolver = ResolverFactory.createResolver({
+					fileSystem: new CachedInputFileSystem(fs, 4000),
+					extensions: [".ts"],
+					tsconfig: {
+						configFile: path.join(root, "tsconfig.json"),
+						references: "auto",
+					},
+					useSyncFileSystemCalls: true,
+				});
+				return (from, request) =>
+					path
+						.relative(
+							fs.realpathSync(root),
+							/** @type {string} */ (
+								resolver.resolveSync({}, path.join(root, from), request)
+							),
+						)
+						.replace(/\\/g, "/");
+			};
+
+			it("should use the paths of a config file next to the main one", () => {
+				const resolve = createResolve(
+					writeFiles({
+						"tsconfig.json": {
+							files: [],
+							references: [
+								{ path: "./tsconfig.app.json" },
+								{ path: "./tsconfig.node.json" },
+							],
+						},
+						"tsconfig.app.json": {
+							compilerOptions: { paths: { "@/*": ["./src/*"] } },
+							include: ["src"],
+						},
+						"tsconfig.node.json": { include: ["*.config.ts"] },
+						"src/a.ts": "",
+					}),
+				);
+				assert.strictEqual(resolve("src", "@/a"), "src/a.ts");
+			});
+
+			it("should use a config file of a project in another directory", () => {
+				const resolve = createResolve(
+					writeFiles({
+						"tsconfig.json": {
+							references: [{ path: "./packages/a/tsconfig.lib.json" }],
+						},
+						"packages/a/tsconfig.lib.json": {
+							compilerOptions: { paths: { "~/*": ["./src/*"] } },
+						},
+						"packages/a/src/b.ts": "",
+					}),
+				);
+				assert.strictEqual(resolve("packages/a", "~/b"), "packages/a/src/b.ts");
+				assert.throws(() => resolve(".", "~/b"), /Can't resolve '~\/b'/);
+			});
+
+			it("should try configs of one directory in the order they are listed", () => {
+				const resolve = createResolve(
+					writeFiles({
+						"tsconfig.json": {
+							compilerOptions: { paths: { "@/*": ["./main/*"] } },
+							references: [
+								{ path: "./tsconfig.app.json" },
+								{ path: "./tsconfig.test.json" },
+							],
+						},
+						"tsconfig.app.json": {
+							compilerOptions: { paths: { "@/*": ["./src/*"] } },
+						},
+						"tsconfig.test.json": {
+							compilerOptions: {
+								paths: { "@/*": ["./test/*"], "@test/*": ["./test/*"] },
+							},
+						},
+						"main/a.ts": "",
+						"src/a.ts": "",
+						"src/b.ts": "",
+						"test/b.ts": "",
+						"test/c.ts": "",
+					}),
+				);
+				assert.strictEqual(resolve("src", "@/a"), "main/a.ts");
+				assert.strictEqual(resolve("src", "@/b"), "src/b.ts");
+				assert.strictEqual(resolve("src", "@/c"), "test/c.ts");
+				assert.strictEqual(resolve("src", "@test/b"), "test/b.ts");
+			});
+
+			it("should follow references of a referenced config file", () => {
+				const resolve = createResolve(
+					writeFiles({
+						"tsconfig.json": { references: [{ path: "./tsconfig.app.json" }] },
+						"tsconfig.app.json": { references: [{ path: "./lib/lib.json" }] },
+						"lib/lib.json": {
+							compilerOptions: { paths: { "#lib/*": ["./*"] } },
+						},
+						"lib/d.ts": "",
+					}),
+				);
+				assert.strictEqual(resolve("lib", "#lib/d"), "lib/d.ts");
+			});
+		});
+
 		it("should apply a symlinked reference under the symlink path too", () => {
 			const root = writeFiles({
 				"tsconfig.json": { references: [{ path: "./link" }] },

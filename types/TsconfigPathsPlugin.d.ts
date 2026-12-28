@@ -127,14 +127,13 @@ declare class TsconfigPathsPlugin {
 		callback: (err: Error | null, result?: Tsconfig) => void,
 	): void;
 	/**
-	 * Load referenced tsconfig projects and store in referenceMatchMap
-	 * Simple implementation matching tsconfig-paths-webpack-plugin:
-	 * Just load each reference and store independently
+	 * Load referenced tsconfig projects. As in tsc, a reference names a directory
+	 * with a tsconfig.json, or a config file when it ends with ".json".
 	 * @param {Resolver} resolver the resolver
 	 * @param {string} context the context
 	 * @param {TsconfigReference[]} references array of references
 	 * @param {Set<string>} fileDependencies the file dependencies
-	 * @param {{ [baseUrl: string]: TsconfigPathsData }} referenceMatchMap the map to populate
+	 * @param {ReferencedProject[]} projects the list to fill, in the order the references are listed
 	 * @param {(err: Error | null) => void} callback callback
 	 * @param {Set<string>=} visitedRefPaths visited reference config paths (for circular reference detection)
 	 * @returns {void}
@@ -144,9 +143,7 @@ declare class TsconfigPathsPlugin {
 		context: string,
 		references: TsconfigReference[],
 		fileDependencies: Set<string>,
-		referenceMatchMap: {
-			[baseUrl: string]: Resolver.TsconfigPathsData;
-		},
+		projects: ReferencedProject[],
 		callback: (err: Error | null) => void,
 		visitedRefPaths?: Set<string> | undefined,
 	): void;
@@ -186,11 +183,34 @@ declare class TsconfigPathsPlugin {
 	): void;
 }
 declare namespace TsconfigPathsPlugin {
-	export { TsconfigCompilerOptions, TsconfigReference, Tsconfig, BuildInputs };
+	export {
+		ReferencedProject,
+		TsconfigCompilerOptions,
+		TsconfigReference,
+		Tsconfig,
+		BuildInputs,
+	};
 }
 import type Resolver from "./Resolver.js";
 declare const READ_FAILED: unique symbol;
 import type { TsconfigOptions } from "./ResolverFactory.js";
+/**
+ * A referenced project, with the projects it references itself.
+ */
+type ReferencedProject = {
+	/**
+	 * directory of its config file
+	 */
+	context: string;
+	/**
+	 * its paths data, `undefined` without `paths`
+	 */
+	data: Resolver.TsconfigPathsData | undefined;
+	/**
+	 * the projects it references
+	 */
+	references: ReferencedProject[];
+};
 type TsconfigCompilerOptions = {
 	/**
 	 * Base URL for resolving paths
