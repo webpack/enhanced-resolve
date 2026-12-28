@@ -2,6 +2,7 @@
 
 const assert = require("assert");
 const fs = require("fs");
+const os = require("os");
 
 const path = require("path");
 const { CachedInputFileSystem, ResolverFactory } = require("../");
@@ -268,6 +269,70 @@ describe("pnp", () => {
 			(err, result) => {
 				if (err) return done(err);
 				assert.deepStrictEqual(result, path.resolve(fixture, "pkg/index.js"));
+				done();
+			},
+		);
+	});
+
+	/**
+	 * Creates a project directory with a stray `node_modules` install next to
+	 * the PnP managed sources, the layout from issue #273.
+	 * @returns {string} the project directory
+	 */
+	const createStrayProject = () => {
+		const project = fs.mkdtempSync(
+			path.join(os.tmpdir(), "enhanced-resolve-pnp-"),
+		);
+		fs.mkdirSync(path.join(project, "node_modules", "m2"), { recursive: true });
+		fs.writeFileSync(path.join(project, "index.js"), "");
+		fs.writeFileSync(path.join(project, "node_modules", "m2", "index.js"), "");
+		fs.writeFileSync(
+			path.join(project, "node_modules", "m2", "missing.js"),
+			"",
+		);
+		return project;
+	};
+
+	it("should not fall back to node_modules when the file pnp resolved to is missing", (t, done) => {
+		pnpApi.mocks.set("m2", path.resolve(fixture, "pkg"));
+		const project = createStrayProject();
+		const resolver = ResolverFactory.createResolver({
+			fileSystem: nodeFileSystem,
+			pnpApi,
+			modules: ["node_modules"],
+		});
+		resolver.resolve(
+			{},
+			path.join(project, "index.js"),
+			"m2/missing.js",
+			{},
+			(err, result) => {
+				fs.rmSync(project, { recursive: true, force: true });
+				assert.ok(err instanceof Error);
+				assert.match(err.message, /Can't resolve/);
+				assert.strictEqual(result, undefined);
+				done();
+			},
+		);
+	});
+
+	it("should still resolve the bare package through pnp when node_modules has a copy", (t, done) => {
+		pnpApi.mocks.set("m2", path.resolve(fixture, "pkg"));
+		const project = createStrayProject();
+		const resolver = ResolverFactory.createResolver({
+			fileSystem: nodeFileSystem,
+			pnpApi,
+			modules: ["node_modules"],
+		});
+		resolver.resolve(
+			{},
+			path.join(project, "index.js"),
+			"m2",
+			{},
+			(err, result) => {
+				fs.rmSync(project, { recursive: true, force: true });
+				if (err) return done(err);
+				assert.deepStrictEqual(result, path.resolve(fixture, "pkg/main.js"));
 				done();
 			},
 		);
