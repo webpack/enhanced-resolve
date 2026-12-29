@@ -3265,6 +3265,20 @@ describe("TsconfigPathsPlugin rare paths", () => {
 		assert.ok(fileDependencies.has("/p/tsconfig.json"));
 	});
 
+	it("should keep a backslash that starts the name of a referenced config in the root", () => {
+		const { resolver } = create(
+			{
+				"/tsconfig.json": JSON.stringify({
+					references: [{ path: "./\\app.json" }],
+				}),
+				"/\\app.json": pathsConfig,
+				"/src/x.ts": "",
+			},
+			{ configFile: "/tsconfig.json", references: "auto" },
+		);
+		assert.strictEqual(resolver.resolveSync({}, "/src", "@/x"), "/src/x.ts");
+	});
+
 	it("should resolve a module when no config exists up to the root", () => {
 		const { resolver } = create({ "/p/node_modules/m/index.js": "" }, true);
 		assert.strictEqual(
