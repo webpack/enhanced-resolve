@@ -1,0 +1,235 @@
+"use strict";
+
+const assert = require("assert");
+const { Volume } = require("memfs");
+const { CachedInputFileSystem, ResolverFactory } = require("../lib");
+const { describe, it } = require("./_runner");
+
+// eslint-disable-next-line jsdoc/reject-any-type
+/** @typedef {any} EXPECTED_ANY */
+
+const FROM = "/app/src/a/b";
+
+/**
+ * @returns {import("memfs").Volume} volume with a project
+ */
+const createVolume = () =>
+	Volume.fromJSON({
+		"/app/package.json": '{"name":"app"}',
+		"/app/src/a/b/one.js": "",
+		"/app/src/a/b/two.js": "",
+		"/app/src/a/b/c/four.js": "",
+		"/app/src/a/three.js": "",
+		"/other/a/b/one.js": "",
+		"/other/a/b/two.js": "",
+	});
+
+/**
+ * @param {import("memfs").Volume} volume volume
+ * @param {number=} duration cache duration
+ * @returns {{ fileSystem: EXPECTED_ANY, calls: string[] }} cached file system and the calls that got to the volume
+ */
+const createFileSystem = (volume, duration = 60000) => {
+	/** @type {string[]} */
+	const calls = [];
+	/** @type {EXPECTED_ANY} */
+	const raw = {};
+	for (const name of ["stat", "lstat", "readlink", "readFile", "readdir"]) {
+		for (const method of [name, `${name}Sync`]) {
+			raw[method] = (/** @type {EXPECTED_ANY[]} */ ...args) => {
+				calls.push(`${name} ${args[0]}`);
+				return /** @type {EXPECTED_ANY} */ (volume)[method](...args);
+			};
+		}
+	}
+	return { fileSystem: new CachedInputFileSystem(raw, duration), calls };
+};
+
+for (const useSyncFileSystemCalls of [false, true]) {
+	describe(`derived cache (${useSyncFileSystemCalls ? "sync" : "async"})`, () => {
+		/**
+		 * @param {EXPECTED_ANY} fileSystem file system
+		 * @param {EXPECTED_ANY=} options resolve options
+		 * @returns {(from: string, request: string) => Promise<{ path: string, root: string | undefined, files: string[], missing: string[] }>} resolve function
+		 */
+		const createResolve = (fileSystem, options) => {
+			const resolver = ResolverFactory.createResolver({
+				fileSystem,
+				useSyncFileSystemCalls,
+				extensions: [".js"],
+				...options,
+			});
+			return (from, request) =>
+				new Promise((resolve, reject) => {
+					const fileDependencies = new Set();
+					const missingDependencies = new Set();
+					resolver.resolve(
+						{},
+						from,
+						request,
+						{ fileDependencies, missingDependencies },
+						(err, path, result) => {
+							if (err) return reject(err);
+							resolve({
+								path: /** @type {string} */ (path),
+								root: /** @type {EXPECTED_ANY} */ (result).descriptionFileRoot,
+								files: [...fileDependencies].sort(),
+								missing: [...missingDependencies].sort(),
+							});
+						},
+					);
+				});
+		};
+
+		it("should report the same dependencies when the walk is cached", async () => {
+			const { fileSystem } = createFileSystem(createVolume());
+			const resolve = createResolve(fileSystem);
+			for (const [from, request] of [
+				[FROM, "./one"],
+				[FROM, "../three"],
+				[`${FROM}/c`, "./four"],
+				[`${FROM}/c`, "../two"],
+			]) {
+				const cold = await createResolve(
+					createFileSystem(createVolume()).fileSystem,
+				)(from, request);
+				assert.deepStrictEqual(await resolve(from, request), cold);
+				assert.deepStrictEqual(await resolve(from, request), cold);
+			}
+		});
+
+		it("should read ancestors of a directory once", async () => {
+			const { fileSystem, calls } = createFileSystem(createVolume());
+			const resolve = createResolve(fileSystem);
+			await resolve(FROM, "./one");
+			const lookups = calls.length;
+			await resolve(FROM, "./two");
+			assert.deepStrictEqual(
+				calls.slice(lookups).filter((call) => !call.includes("two")),
+				[],
+			);
+		});
+
+		for (const exact of [false, true]) {
+			it(`should see a new description file after a purge (exact: ${exact})`, async () => {
+				const volume = createVolume();
+				const { fileSystem } = createFileSystem(volume);
+				const resolve = createResolve(fileSystem);
+				await resolve(FROM, "./one");
+				assert.strictEqual((await resolve(FROM, "./one")).root, "/app");
+				volume.writeFileSync("/app/src/package.json", "{}");
+				fileSystem.purge("/app/src/package.json", { exact });
+				assert.strictEqual((await resolve(FROM, "./one")).root, "/app/src");
+				volume.unlinkSync("/app/src/package.json");
+				fileSystem.purge("/app/src/package.json", { exact });
+				assert.strictEqual((await resolve(FROM, "./one")).root, "/app");
+			});
+
+			it(`should see a new link after a purge (exact: ${exact})`, async () => {
+				const volume = createVolume();
+				const { fileSystem } = createFileSystem(volume);
+				const resolve = createResolve(fileSystem);
+				await resolve(FROM, "./one");
+				await resolve(FROM, "./one");
+				volume.renameSync("/app/src/a", "/app/src/old");
+				volume.symlinkSync("/other/a", "/app/src/a");
+				fileSystem.purge("/app/src/a", { exact });
+				assert.strictEqual(
+					(await resolve(FROM, "./one")).path,
+					"/other/a/b/one.js",
+				);
+			});
+		}
+
+		it("should not outlive expired results", async () => {
+			const volume = createVolume();
+			const { fileSystem } = createFileSystem(volume, 100);
+			const resolve = createResolve(fileSystem);
+			await resolve(FROM, "./one");
+			await resolve(FROM, "./one");
+			volume.writeFileSync("/app/src/package.json", "{}");
+			volume.renameSync("/app/src/a", "/app/src/old");
+			volume.symlinkSync("/other/a", "/app/src/a");
+			await new Promise((resolve) => {
+				setTimeout(resolve, 300);
+			});
+			assert.strictEqual(
+				(await resolve(FROM, "./one")).path,
+				"/other/a/b/one.js",
+			);
+			assert.strictEqual(
+				(await resolve("/app/src", "./old/three")).root,
+				"/app/src",
+			);
+		});
+
+		it("should not keep what was read before a purge", async () => {
+			const volume = createVolume();
+			const { fileSystem } = createFileSystem(volume);
+			const resolve = createResolve(fileSystem);
+			const pending = resolve(FROM, "./one");
+			volume.writeFileSync("/app/src/package.json", "{}");
+			fileSystem.purge();
+			await pending;
+			fileSystem.purge("/app/src/package.json");
+			assert.strictEqual((await resolve(FROM, "./two")).root, "/app/src");
+		});
+
+		it("should call a readlink that replaced the cached one", async () => {
+			const { fileSystem } = createFileSystem(createVolume());
+			const resolve = createResolve(fileSystem);
+			await resolve(FROM, "./one");
+			const name = useSyncFileSystemCalls ? "readlinkSync" : "readlink";
+			const original = fileSystem[name];
+			let called = 0;
+			fileSystem[name] = (/** @type {EXPECTED_ANY[]} */ ...args) => {
+				called++;
+				return original(...args);
+			};
+			await resolve(FROM, "./one");
+			await resolve(FROM, "./one");
+			assert.ok(called > 0);
+		});
+
+		it("should keep the description file a plugin set on the request", async () => {
+			const volume = createVolume();
+			volume.writeFileSync("/app/src/package.json", "{}");
+			const { fileSystem } = createFileSystem(volume);
+			const plain = createResolve(fileSystem);
+			await plain("/app/src/a", "./b/one");
+			for (const [descriptionFileRoot, expected] of [
+				["/app/src/a", "/app/src/a"],
+				["/app/src", "/app/src"],
+				["/app", "/app/src"],
+			]) {
+				const data = { name: descriptionFileRoot };
+				/** @type {EXPECTED_ANY} */
+				let seen;
+				const resolve = createResolve(fileSystem, {
+					plugins: [
+						(/** @type {EXPECTED_ANY} */ resolver) => {
+							resolver
+								.getHook("normal-resolve")
+								.tap("Test", (/** @type {EXPECTED_ANY} */ request) => {
+									request.descriptionFileRoot = descriptionFileRoot;
+									request.descriptionFilePath = `${descriptionFileRoot}/package.json`;
+									request.descriptionFileData = data;
+								});
+							resolver
+								.getHook("described-relative")
+								.tap("Test", (/** @type {EXPECTED_ANY} */ request) => {
+									seen = request;
+								});
+						},
+					],
+				});
+				await resolve(FROM, "./one");
+				assert.strictEqual(seen.descriptionFileRoot, expected);
+				assert.strictEqual(
+					seen.descriptionFileData === data,
+					descriptionFileRoot === expected,
+				);
+			}
+		});
+	});
+}

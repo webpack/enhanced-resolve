@@ -1,3 +1,18 @@
+/**
+ * What a walk up from a directory finds: the description file `info`, or a
+ * missing one at `path`, after which it goes on with `next`.
+ */
+export type WalkStep =
+	| {
+			path: string;
+			info: DescriptionFileInfo;
+			next: undefined;
+	  }
+	| {
+			path: string;
+			info: undefined;
+			next: WalkStep;
+	  };
 export type DescriptionFileInfo = {
 	/**
 	 * content
