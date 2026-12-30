@@ -565,9 +565,9 @@ describe("cachedInputFileSystem CacheBackend", () => {
 		// shorter, same last character with another start, another last character
 		const kept = ["/test/pa", "/best/path", "/test/past"];
 		const purged = ["/test/path", "/test/paths", "/test/path/sub"];
-		for (const path of [...kept, ...purged]) {
-			(await stat(path)).cached = true;
-		}
+		// concurrently, so no entry expires before the purge
+		const results = await Promise.all([...kept, ...purged].map(stat));
+		for (const result of results) result.cached = true;
 		fs.purge("/test/path");
 		for (const path of kept) {
 			assert.strictEqual((await stat(path)).cached, true);
