@@ -553,6 +553,30 @@ describe("cachedInputFileSystem CacheBackend", () => {
 		});
 	});
 
+	it("should purge by prefix only the keys that start with the path", async () => {
+		/**
+		 * @param {string} path path
+		 * @returns {Promise<{ cached?: boolean }>} the cached stat result
+		 */
+		const stat = (path) =>
+			new Promise((resolve, reject) => {
+				fs.stat(path, (err, result) => (err ? reject(err) : resolve(result)));
+			});
+		// shorter, same last character with another start, another last character
+		const kept = ["/test/pa", "/best/path", "/test/past"];
+		const purged = ["/test/path", "/test/paths", "/test/path/sub"];
+		for (const path of [...kept, ...purged]) {
+			(await stat(path)).cached = true;
+		}
+		fs.purge("/test/path");
+		for (const path of kept) {
+			assert.strictEqual((await stat(path)).cached, true);
+		}
+		for (const path of purged) {
+			assert.strictEqual((await stat(path)).cached, undefined);
+		}
+	});
+
 	it("should purge exact entries only when exact: true", (t, done) => {
 		fs.stat("/test/path", (err, r1) => {
 			assert.strictEqual(r1.path, "/test/path");
