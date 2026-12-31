@@ -1381,6 +1381,49 @@ describe("virtual files in the stat cache", () => {
 		assert.throws(() => lstatSync("/p/missing.js"), { code: "ENOENT" });
 	});
 
+	it("should not answer lstat from an ordinary live stat entry", (t, done) => {
+		const volume = Volume.fromJSON({ "/p/a.js": "", "/p/b.js": "" });
+		const fs = new CachedInputFileSystem(
+			// @ts-expect-error for tests
+			volume,
+			4000,
+		);
+		const lstat = getLstatSync(fs);
+		fs.statSync("/p/a.js");
+		volume.unlinkSync("/p/a.js");
+		assert.throws(() => lstat("/p/a.js"), { code: "ENOENT" });
+		fs.stat("/p/b.js", (err) => {
+			if (err) return done(err);
+			volume.unlinkSync("/p/b.js");
+			// @ts-expect-error lstat is implemented by the volume
+			fs.lstat("/p/b.js", (err) => {
+				assert.strictEqual(err && err.code, "ENOENT");
+				done();
+			});
+		});
+	});
+
+	it("should not treat an undefined provider error as an injected stat", (t, done) => {
+		const volume = Volume.fromJSON({ "/p/a.js": "" });
+		const fs = new CachedInputFileSystem(
+			// @ts-expect-error for tests
+			{
+				stat: (file, callback) =>
+					volume.stat(file, (err, result) =>
+						callback(err || undefined, result),
+					),
+				lstatSync: volume.lstatSync.bind(volume),
+			},
+			4000,
+		);
+		fs.stat("/p/a.js", (err) => {
+			if (err) return done(err);
+			volume.unlinkSync("/p/a.js");
+			assert.throws(() => getLstatSync(fs)("/p/a.js"), { code: "ENOENT" });
+			done();
+		});
+	});
+
 	it("should not answer lstat with an expired stat", (t, done) => {
 		const volume = Volume.fromJSON({ "/p/a.js": "" });
 		const fs = new CachedInputFileSystem(
