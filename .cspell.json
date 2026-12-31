@@ -5,6 +5,7 @@
     "addrs",
     "codspeed",
     "megapkg",
+    "mkfifo",
     "stabilise",
     "tinybench",
     "walltime",

@@ -12,6 +12,7 @@
   "main": "lib/index.js",
   "browser": {
     "module": "./lib/util/module-browser.js",
+    "fs": "./lib/util/graceful-fs-browser.js",
     "graceful-fs": "./lib/util/graceful-fs-browser.js"
   },
   "types": "types.d.ts",
