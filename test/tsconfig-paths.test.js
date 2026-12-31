@@ -2928,6 +2928,44 @@ describe("TsconfigPathsPlugin", () => {
 				);
 			});
 
+			it("should apply outside includes beside a reference in a symlinked directory", () => {
+				const root = writeFiles({
+					"external/config/a.json": {
+						compilerOptions: { paths: { "@/*": ["../src/*"] } },
+						include: ["../src"],
+					},
+					"external/src/a.ts": "",
+					"project/tsconfig.json": {
+						references: [
+							{ path: "../link/config/a.json" },
+							{ path: "../moved/config/b.json" },
+						],
+					},
+					"other/config/b.json": {
+						compilerOptions: { paths: { "#/*": ["../src/*"] } },
+						include: ["../src"],
+					},
+					"other/src/b.ts": "",
+					"moved/src/b.ts": "",
+				});
+				fs.symlinkSync(
+					path.join(root, "external"),
+					path.join(root, "link"),
+					"junction",
+				);
+				// Only `moved/config` is a symlink, so `moved` isn't `other`
+				fs.symlinkSync(
+					path.join(root, "other/config"),
+					path.join(root, "moved/config"),
+					"junction",
+				);
+				const resolve = createResolve(root, {}, "project/tsconfig.json");
+				assert.strictEqual(resolve("external/src", "@/a"), "external/src/a.ts");
+				assert.strictEqual(resolve("link/src", "@/a"), "external/src/a.ts");
+				assert.strictEqual(resolve("other/src", "#/b"), "other/src/b.ts");
+				assert.strictEqual(resolve("moved/src", "#/b"), false);
+			});
+
 			it("should keep the fallback of a `baseUrl` through symlinks", () => {
 				const root = writeFiles({
 					"real/tsconfig.json": {
