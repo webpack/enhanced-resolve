@@ -212,6 +212,14 @@ type TsconfigCompilerOptions = {
 		  }
 		| undefined;
 	/**
+	 * Directory of the emitted files
+	 */
+	outDir?: string | undefined;
+	/**
+	 * Directory of the emitted declarations
+	 */
+	declarationDir?: string | undefined;
+	/**
 	 * directory of the config file that declares `paths`, used when there is no `baseUrl`
 	 */
 	pathsBasePath?: string | undefined;

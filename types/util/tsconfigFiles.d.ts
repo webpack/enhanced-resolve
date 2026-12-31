@@ -25,7 +25,7 @@ export type TsconfigFiles = {
  * a directory count: "src" does, "src/*.test.ts" and `files` don't.
  * @param {Resolver} resolver resolver instance
  * @param {string} configDir directory of the config
- * @param {{ files?: unknown, include?: unknown, exclude?: unknown }} config the config
+ * @param {{ files?: unknown, include?: unknown, exclude?: unknown, compilerOptions?: { outDir?: unknown, declarationDir?: unknown } }} config the config
  * @returns {TsconfigFiles | null} the directories, `null` when it includes none
  */
 export function compileTsconfigFiles(
@@ -35,6 +35,10 @@ export function compileTsconfigFiles(
 		files?: unknown;
 		include?: unknown;
 		exclude?: unknown;
+		compilerOptions?: {
+			outDir?: unknown;
+			declarationDir?: unknown;
+		};
 	},
 ): TsconfigFiles | null;
 /**

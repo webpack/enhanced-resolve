@@ -2823,6 +2823,103 @@ describe("TsconfigPathsPlugin", () => {
 				assert.strictEqual(empty(".", "@/a"), "main/a.ts");
 			});
 
+			it("should try all paths of the selected config before the fallback", () => {
+				/**
+				 * @param {EXPECTED_ANY} main paths of the main config
+				 * @param {EXPECTED_ANY} selected paths of the referenced config
+				 * @returns {(from: string, request: string) => string | false} resolve function
+				 */
+				const create = (main, selected) =>
+					createResolve(
+						writeFiles({
+							"tsconfig.json": {
+								...solution("./tsconfig.app.json"),
+								compilerOptions: { paths: main },
+							},
+							"tsconfig.app.json": {
+								compilerOptions: { paths: selected },
+								include: ["src"],
+							},
+							"main/sub/x.ts": "",
+							"main/sub/y.ts": "",
+							"src/sub/x.ts": "",
+						}),
+					);
+				// The longer pattern of the selected config finds nothing
+				const longer = create(
+					{ "@/*": ["./main/*"] },
+					{ "@/sub/*": ["./missing/*"] },
+				);
+				assert.strictEqual(longer("src", "@/sub/x"), "main/sub/x.ts");
+				// The longer pattern is in the main config
+				const shorter = create(
+					{ "@/sub/*": ["./main/sub/*"] },
+					{ "@/*": ["./src/*"] },
+				);
+				assert.strictEqual(shorter("src", "@/sub/x"), "src/sub/x.ts");
+				assert.strictEqual(shorter("src", "@/sub/y"), "main/sub/y.ts");
+				const any = create({ "*": ["./main/*"] }, { "*": ["./src/*"] });
+				assert.strictEqual(any("src", "sub/x"), "src/sub/x.ts");
+				assert.strictEqual(any("src", "sub/y"), "main/sub/y.ts");
+				assert.strictEqual(any("src", "sub/z"), false);
+			});
+
+			it("should not include packages through a wildcard in a name", () => {
+				const resolve = createResolve(
+					writeFiles({
+						...pkg,
+						"tsconfig.json": solution("./tsconfig.app.json"),
+						"tsconfig.app.json": { ...app, include: ["src/n*/*", "src/.h*/*"] },
+					}),
+				);
+				assert.strictEqual(resolve("src/name", "@/a"), "src/a.ts");
+				assert.strictEqual(resolve("src/.hidden", "@/a"), "src/a.ts");
+				assert.strictEqual(resolve("src/node_modules", "@/a"), false);
+			});
+
+			it("should exclude the output directories unless `exclude` is set", () => {
+				const resolve = createResolve(
+					writeFiles({
+						"p/tsconfig.json": solution("./a.json", "./b/b.json", "./c/c.json"),
+						"p/a.json": {
+							compilerOptions: {
+								paths: { "@/*": ["./src/*"] },
+								outDir: "dist",
+								declarationDir: "./types",
+							},
+						},
+						"base/base.json": {
+							compilerOptions: {
+								outDir: "../p/b/out",
+								// eslint-disable-next-line no-template-curly-in-string
+								declarationDir: "${configDir}/dts",
+							},
+						},
+						"p/b/b.json": {
+							extends: "../../base/base.json",
+							compilerOptions: { paths: { "~/*": ["../src/*"] } },
+						},
+						"p/c/c.json": {
+							compilerOptions: {
+								paths: { "#/*": ["../src/*"] },
+								outDir: "out",
+							},
+							exclude: [],
+						},
+						"p/src/a.ts": "",
+					}),
+					{},
+					"p/tsconfig.json",
+				);
+				assert.strictEqual(resolve("p/lib", "@/a"), "p/src/a.ts");
+				assert.strictEqual(resolve("p/dist/x", "@/a"), false);
+				assert.strictEqual(resolve("p/types", "@/a"), false);
+				assert.strictEqual(resolve("p/b/x", "~/a"), "p/src/a.ts");
+				assert.strictEqual(resolve("p/b/out", "~/a"), false);
+				assert.strictEqual(resolve("p/b/dts", "~/a"), false);
+				assert.strictEqual(resolve("p/c/out", "#/a"), "p/src/a.ts");
+			});
+
 			it("should use config files of projects in other directories", () => {
 				const lib = {
 					compilerOptions: { paths: { "~/*": ["./src/*"] } },
