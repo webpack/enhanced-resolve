@@ -2998,6 +2998,42 @@ describe("TsconfigPathsPlugin", () => {
 				run();
 			});
 
+			it("should use `*` targets that are not a directory", () => {
+				const root = writeFiles({
+					"tsconfig.json": {
+						...solution("./tsconfig.app.json"),
+						compilerOptions: {
+							paths: { "*": ["./gen/*.gen", "./main/*"], foo: ["./main/foo"] },
+						},
+					},
+					"tsconfig.app.json": {
+						compilerOptions: {
+							baseUrl: "./base",
+							paths: { "*": ["../src/*/index", "../any.d.ts"] },
+						},
+						include: ["app"],
+					},
+					"base/own.ts": "",
+					"gen/bar.gen.ts": "",
+					"main/bar.ts": "",
+					"main/foo.ts": "",
+					"main/only.ts": "",
+					"node_modules/pkg/index.ts": "",
+					"src/foo/index.ts": "",
+				});
+				const resolve = createResolve(root);
+				assert.strictEqual(resolve("", "bar"), "gen/bar.gen.ts");
+				assert.strictEqual(resolve("", "only"), "main/only.ts");
+				assert.strictEqual(resolve("", "pkg"), "node_modules/pkg/index.ts");
+				assert.strictEqual(resolve("", "missing"), false);
+				assert.strictEqual(resolve("app", "foo"), "src/foo/index.ts");
+				assert.strictEqual(resolve("app", "own"), "base/own.ts");
+				assert.strictEqual(resolve("app", "bar"), "gen/bar.gen.ts");
+				// a target without a wildcard takes every module
+				fs.writeFileSync(path.join(root, "any.d.ts"), "");
+				assert.strictEqual(createResolve(root)("app", "pkg"), "any.d.ts");
+			});
+
 			it("should replace extensions before the fallback", () => {
 				const resolve = createResolve(
 					writeFiles({

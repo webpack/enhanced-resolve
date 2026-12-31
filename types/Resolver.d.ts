@@ -554,6 +554,7 @@ import type { ResolveOptions } from "./ResolverFactory.js";
  * @typedef {object} TsconfigPathsData
  * @property {import("./AliasUtils").CompiledAliasOptions} alias tsconfig file data
  * @property {string[]} modules tsconfig file data
+ * @property {string[] | undefined} patterns every target of the `*` path and `baseUrl`, only when one of them isn't a directory in `modules`
  * @property {TsconfigPathsData=} fallback paths data to try when this one finds nothing
  */
 /**
@@ -1542,6 +1543,10 @@ type TsconfigPathsData = {
 	 * tsconfig file data
 	 */
 	modules: string[];
+	/**
+	 * every target of the `*` path and `baseUrl`, only when one of them isn't a directory in `modules`
+	 */
+	patterns: string[] | undefined;
 	/**
 	 * paths data to try when this one finds nothing
 	 */
