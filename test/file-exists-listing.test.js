@@ -329,6 +329,16 @@ describe("missing files answered from directory listings", () => {
 		assert.deepStrictEqual(callsOf("readdir"), []);
 	});
 
+	it("should not list a directory for files that exist", async () => {
+		for (let i = 0; i < 150; i++) write(`exists${i}`);
+		const fileSystem = createFileSystem();
+		for (let i = 0; i < 150; i++) {
+			await lstat(fileSystem, path.join(root, `exists${i}`));
+		}
+		await settle();
+		assert.deepStrictEqual(callsOf("readdir"), []);
+	});
+
 	it("should not list a large directory for a few files", async () => {
 		const fileSystem = createFileSystem({
 			stat: (file, callback) => {

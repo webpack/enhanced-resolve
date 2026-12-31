@@ -29,11 +29,11 @@ export type Lookup = {
 };
 export type Directory = {
 	/**
-	 * files asked for so far
+	 * missing files asked for so far
 	 */
-	lookups: number;
+	misses: number;
 	/**
-	 * number of lookups that makes a listing worth it
+	 * number of misses that makes a listing worth it
 	 */
 	listAt: number;
 	/**
