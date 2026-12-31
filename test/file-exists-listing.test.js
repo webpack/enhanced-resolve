@@ -314,8 +314,8 @@ describe("FileExistsPlugin with directory listings", () => {
 		const fileSystem = cached(
 			record(Volume.fromJSON({ "/p/f.js": "" }), calls),
 		);
-		listed(fileSystem)("C:\\p\\f.js", (err) => {
-			assert.ok(err);
+		listed(fileSystem)("C:\\p\\f.js", () => {
+			// Windows finds the file, others don't
 			assert.deepStrictEqual(calls, ["lstat C:\\p\\f.js"]);
 			done();
 		});
