@@ -273,6 +273,7 @@ declare namespace Resolver {
 		JsonValue,
 		JsonObject,
 		TsconfigPathsMap,
+		TsconfigProjects,
 		TsconfigPathsData,
 		BaseResolveRequest,
 		ResolveRequest,
@@ -533,7 +534,13 @@ import type { ResolveOptions } from "./ResolverFactory.js";
  * @property {{ [baseUrl: string]: TsconfigPathsData }} refs referenced tsconfig paths data mapped by baseUrl
  * @property {{ [context: string]: TsconfigPathsData }} allContexts all contexts (main + refs) for quick lookup
  * @property {string[]} contextList precomputed `Object.keys(allContexts)` — read-only; used on the `_selectPathsDataForContext` hot path
+ * @property {TsconfigProjects[] | undefined} projects referenced config files by directory, innermost first, `undefined` without any
  * @property {Set<string>} fileDependencies file dependencies
+ */
+/**
+ * @typedef {object} TsconfigProjects
+ * @property {string} context directory of the config files (absolute path)
+ * @property {{ files: import("./util/tsconfigFiles").TsconfigFiles, data: TsconfigPathsData | null }[]} projects the directories each config includes with the paths data to use there
  */
 /**
  * @typedef {object} TsconfigPathsData
@@ -1478,9 +1485,26 @@ type TsconfigPathsMap = {
 	 */
 	contextList: string[];
 	/**
+	 * referenced config files by directory, innermost first, `undefined` without any
+	 */
+	projects: TsconfigProjects[] | undefined;
+	/**
 	 * file dependencies
 	 */
 	fileDependencies: Set<string>;
+};
+type TsconfigProjects = {
+	/**
+	 * directory of the config files (absolute path)
+	 */
+	context: string;
+	/**
+	 * the directories each config includes with the paths data to use there
+	 */
+	projects: {
+		files: import("./util/tsconfigFiles").TsconfigFiles;
+		data: TsconfigPathsData | null;
+	}[];
 };
 type TsconfigPathsData = {
 	/**

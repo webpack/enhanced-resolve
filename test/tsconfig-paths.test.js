@@ -62,6 +62,9 @@ const extendsNpmWorkspaceDir = path.resolve(
 	"extends-npm-workspace",
 );
 
+// eslint-disable-next-line jsdoc/reject-any-type
+/** @typedef {any} EXPECTED_ANY */
+
 describe("TsconfigPathsPlugin", () => {
 	it("resolves exact mapped path '@components/*' via tsconfig option (example)", (t, done) => {
 		const resolver = ResolverFactory.createResolver({
@@ -2586,6 +2589,430 @@ describe("TsconfigPathsPlugin", () => {
 				resolver.resolveSync({}, root, "@/x"),
 				path.join(root, "b", "x.ts"),
 			);
+		});
+
+		describe("references that name a config file", () => {
+			const app = {
+				compilerOptions: { paths: { "@/*": ["./src/*"] } },
+				include: ["src"],
+			};
+			// Would replace a package in the app if its paths applied there
+			const mocks = {
+				compilerOptions: { paths: { pkg: ["./test/mock.ts"] } },
+				include: ["test"],
+			};
+			const pkg = {
+				"node_modules/pkg/index.ts": "",
+				"test/mock.ts": "",
+				"src/a.ts": "",
+			};
+
+			/**
+			 * @param {string} root directory of the main tsconfig.json
+			 * @param {EXPECTED_ANY=} options resolver options
+			 * @param {string=} configFile main config
+			 * @returns {(from: string, request: string) => string | false} resolves a request from a directory in `root`, relative to it
+			 */
+			const createResolve = (
+				root,
+				options = {},
+				configFile = "tsconfig.json",
+			) => {
+				const resolver = ResolverFactory.createResolver({
+					fileSystem: new CachedInputFileSystem(fs, 4000),
+					extensions: [".ts"],
+					mainFiles: ["index"],
+					tsconfig: {
+						configFile: path.join(root, configFile),
+						references: "auto",
+					},
+					useSyncFileSystemCalls: true,
+					...options,
+				});
+				return (from, request) => {
+					try {
+						const result = /** @type {string} */ (
+							resolver.resolveSync({}, path.join(root, from), request)
+						);
+						return path.relative(root, result).replace(/\\/g, "/");
+					} catch (_err) {
+						return false;
+					}
+				};
+			};
+
+			/**
+			 * @param {string[]} names referenced paths
+			 * @returns {EXPECTED_ANY} a config with nothing but references
+			 */
+			const solution = (...names) => ({
+				files: [],
+				references: names.map((name) => ({ path: name })),
+			});
+
+			for (const names of [
+				["./tsconfig.app.json", "./tsconfig.test.json"],
+				["./tsconfig.test.json", "./tsconfig.app.json"],
+			]) {
+				it(`should use each config for the files it includes (${names[0]} first)`, () => {
+					const resolve = createResolve(
+						writeFiles({
+							...pkg,
+							"tsconfig.json": solution(...names),
+							"tsconfig.app.json": app,
+							"tsconfig.test.json": mocks,
+							"src/deep/b.ts": "",
+						}),
+					);
+					assert.strictEqual(resolve("src", "@/a"), "src/a.ts");
+					assert.strictEqual(resolve("src/deep", "@/a"), "src/a.ts");
+					assert.strictEqual(
+						resolve("src", "pkg"),
+						"node_modules/pkg/index.ts",
+					);
+					assert.strictEqual(resolve("test", "pkg"), "test/mock.ts");
+					assert.strictEqual(resolve("test", "@/a"), false);
+					// no config includes the directory
+					assert.strictEqual(resolve(".", "@/a"), false);
+					assert.strictEqual(resolve(".", "pkg"), "node_modules/pkg/index.ts");
+				});
+			}
+
+			it("should load a config file listed in the options", () => {
+				const root = writeFiles({
+					...pkg,
+					"tsconfig.json": { files: [] },
+					"tsconfig.app.json": app,
+				});
+				assert.strictEqual(
+					createResolve(root, {
+						tsconfig: {
+							configFile: path.join(root, "tsconfig.json"),
+							references: ["./tsconfig.app.json"],
+						},
+					})("src", "@/a"),
+					"src/a.ts",
+				);
+			});
+
+			it("should leave out the directories a config excludes", () => {
+				const resolve = createResolve(
+					writeFiles({
+						...pkg,
+						"tsconfig.json": solution(
+							"./tsconfig.app.json",
+							"./tsconfig.test.json",
+						),
+						"tsconfig.app.json": {
+							...app,
+							include: ["src/**/*.ts", "src/**/*.vue"],
+							exclude: ["src/**/__tests__/*", "src/legacy", "src/**/*.old.ts"],
+						},
+						"tsconfig.test.json": {
+							...mocks,
+							include: ["src/**/__tests__/*"],
+						},
+					}),
+				);
+				assert.strictEqual(resolve("src/x", "@/a"), "src/a.ts");
+				assert.strictEqual(
+					resolve("src/x", "pkg"),
+					"node_modules/pkg/index.ts",
+				);
+				assert.strictEqual(resolve("src/x/__tests__", "pkg"), "test/mock.ts");
+				assert.strictEqual(resolve("src/x/__tests__", "@/a"), false);
+				assert.strictEqual(resolve("src/legacy/x", "@/a"), false);
+			});
+
+			it("should not apply a config that selects single files", () => {
+				const resolve = createResolve(
+					writeFiles({
+						...pkg,
+						"tsconfig.json": solution(
+							"./tsconfig.test.json",
+							"./tsconfig.setup.json",
+							"./tsconfig.app.json",
+						),
+						"tsconfig.test.json": { ...mocks, include: ["src/**/*.test.ts"] },
+						"tsconfig.setup.json": {
+							compilerOptions: mocks.compilerOptions,
+							files: ["src/setup.ts"],
+						},
+						"tsconfig.app.json": app,
+					}),
+				);
+				assert.strictEqual(resolve("src", "pkg"), "node_modules/pkg/index.ts");
+				assert.strictEqual(resolve("src", "@/a"), "src/a.ts");
+			});
+
+			it("should include everything but packages by default", () => {
+				const resolve = createResolve(
+					writeFiles({
+						...pkg,
+						"tsconfig.json": solution("./tsconfig.app.json"),
+						"tsconfig.app.json": { compilerOptions: app.compilerOptions },
+					}),
+				);
+				assert.strictEqual(resolve(".", "@/a"), "src/a.ts");
+				assert.strictEqual(resolve("other/deep", "@/a"), "src/a.ts");
+				assert.strictEqual(resolve("node_modules/pkg", "@/a"), false);
+			});
+
+			it("should ignore invalid and accept absolute patterns", () => {
+				const resolve = createResolve(
+					writeFiles({
+						...pkg,
+						"tsconfig.json": solution("./tsconfig.app.json"),
+						"tsconfig.app.json": {
+							...app,
+							// eslint-disable-next-line no-template-curly-in-string
+							include: [1, "", "${configDir}/src/?/s*"],
+							exclude: "src",
+						},
+						"src/b/style/c.ts": "",
+					}),
+				);
+				assert.strictEqual(resolve("src/b/style", "@/a"), false);
+				const whole = createResolve(
+					writeFiles({
+						...pkg,
+						"tsconfig.json": solution("./tsconfig.app.json"),
+						"tsconfig.app.json": {
+							...app,
+							// eslint-disable-next-line no-template-curly-in-string
+							include: [".", "${configDir}/src/?/*"],
+							exclude: ["src/gen/**/*"],
+						},
+					}),
+				);
+				assert.strictEqual(whole("any", "@/a"), "src/a.ts");
+				assert.strictEqual(whole("src/gen/x", "@/a"), false);
+			});
+
+			it("should prefer the main config for the files it includes", () => {
+				const files = {
+					...pkg,
+					"tsconfig.app.json": {
+						...app,
+						compilerOptions: { paths: { "@/*": ["./src/*"], pkg: ["./x"] } },
+					},
+					"x.ts": "",
+					"main/a.ts": "",
+					"main/b.ts": "",
+				};
+				const compilerOptions = { paths: { "@/*": ["./main/*"] } };
+				const references = [{ path: "./tsconfig.app.json" }];
+				const included = createResolve(
+					writeFiles({
+						...files,
+						"tsconfig.json": { compilerOptions, references },
+					}),
+				);
+				assert.strictEqual(included("src", "@/a"), "main/a.ts");
+				assert.strictEqual(included("src", "pkg"), "node_modules/pkg/index.ts");
+				// Without files of its own, its paths are still a fallback
+				const empty = createResolve(
+					writeFiles({
+						...files,
+						"tsconfig.json": { files: [], compilerOptions, references },
+					}),
+				);
+				assert.strictEqual(empty("src", "@/a"), "src/a.ts");
+				assert.strictEqual(empty("src", "@/b"), "main/b.ts");
+				assert.strictEqual(empty("src", "pkg"), "x.ts");
+				assert.strictEqual(empty(".", "@/a"), "main/a.ts");
+			});
+
+			it("should use config files of projects in other directories", () => {
+				const lib = {
+					compilerOptions: { paths: { "~/*": ["./src/*"] } },
+					include: ["src"],
+				};
+				const resolve = createResolve(
+					writeFiles({
+						"tsconfig.json": solution(
+							"./tsconfig.app.json",
+							"./a/tsconfig.json",
+							"./b",
+							"./missing.json",
+						),
+						// Includes the projects below too, but theirs come first
+						"tsconfig.app.json": {
+							compilerOptions: { paths: { "~/*": ["./root/*"] } },
+						},
+						"a/tsconfig.json": solution("./tsconfig.lib.json"),
+						"a/tsconfig.lib.json": {
+							...lib,
+							references: [{ path: "../tsconfig.app.json" }],
+						},
+						"b/tsconfig.json": {
+							compilerOptions: { paths: { "~/*": ["./own/*"] } },
+						},
+						"root/x.ts": "",
+						"a/src/x.ts": "",
+						"b/own/x.ts": "",
+					}),
+				);
+				assert.strictEqual(resolve("a/src", "~/x"), "a/src/x.ts");
+				assert.strictEqual(resolve("a", "~/x"), "root/x.ts");
+				assert.strictEqual(resolve("b/src", "~/x"), "b/own/x.ts");
+				assert.strictEqual(resolve("src", "~/x"), "root/x.ts");
+			});
+
+			it("should resolve inherited patterns from the extended config", () => {
+				const resolve = createResolve(
+					writeFiles({
+						"app/tsconfig.json": solution("./tsconfig.app.json"),
+						"app/tsconfig.app.json": {
+							extends: "../base.json",
+							compilerOptions: { paths: { "@/*": ["./src/*"] } },
+						},
+						"base.json": {
+							include: ["app/src", 1],
+							// eslint-disable-next-line no-template-curly-in-string
+							exclude: ["${configDir}/src/gen"],
+						},
+						"app/src/a.ts": "",
+					}),
+					{},
+					"app/tsconfig.json",
+				);
+				assert.strictEqual(resolve("app/src", "@/a"), "app/src/a.ts");
+				assert.strictEqual(resolve("app/src/gen", "@/a"), false);
+				assert.strictEqual(resolve("app", "@/a"), false);
+			});
+
+			it("should use the paths through symlinks", () => {
+				const root = writeFiles({
+					"app/tsconfig.json": {
+						...solution("./tsconfig.app.json"),
+						compilerOptions: { paths: { "main/*": ["./src/*"] } },
+					},
+					"app/tsconfig.app.json": app,
+					"app/src/a.ts": "",
+				});
+				fs.symlinkSync(
+					path.join(root, "app"),
+					path.join(root, "link"),
+					"junction",
+				);
+				const resolve = createResolve(root, {}, "link/tsconfig.json");
+				assert.strictEqual(resolve("link/src", "@/a"), "app/src/a.ts");
+				assert.strictEqual(resolve("link/src", "main/a"), "app/src/a.ts");
+				assert.strictEqual(resolve("app/src", "@/a"), "app/src/a.ts");
+			});
+
+			it("should order the configs the same whichever loads first", (t, done) => {
+				const root = writeFiles({
+					"tsconfig.json": solution("./a.json", "./b.json", "./c.json"),
+					"a.json": solution("./c.json"),
+					"b.json": { compilerOptions: { paths: { "@/*": ["./b/*"] } } },
+					"c.json": { compilerOptions: { paths: { "@/*": ["./c/*"] } } },
+					"b/x.ts": "",
+					"c/x.ts": "",
+				});
+				const slow = ["", "a.json", "b.json", "c.json"];
+				const next = () => {
+					const name = slow.pop();
+					if (name === undefined) return done();
+					const fileSystem = Object.create(fs);
+					/**
+					 * @param {string} file file
+					 * @param {EXPECTED_ANY} callback callback
+					 */
+					fileSystem.readFile = (file, callback) => {
+						setTimeout(
+							() => fs.readFile(file, callback),
+							path.basename(file) === name ? 20 : 0,
+						);
+					};
+					const resolver = ResolverFactory.createResolver({
+						fileSystem,
+						extensions: [".ts"],
+						tsconfig: {
+							configFile: path.join(root, "tsconfig.json"),
+							references: "auto",
+						},
+					});
+					resolver.resolve({}, root, "@/x", {}, (err, result) => {
+						if (err) return done(err);
+						assert.strictEqual(result, path.join(root, "b", "x.ts"));
+						next();
+					});
+				};
+				next();
+			});
+
+			it("should see changes of a referenced config file", () => {
+				const root = writeFiles({
+					...pkg,
+					"tsconfig.json": solution("./tsconfig.app.json"),
+					"tsconfig.app.json": app,
+				});
+				const fileSystem = new CachedInputFileSystem(fs, 60000);
+				const resolve = createResolve(root, { fileSystem });
+				assert.strictEqual(resolve("src", "@/a"), "src/a.ts");
+				writeFiles({ "tsconfig.app.json": { ...app, include: ["x"] } }, root);
+				fileSystem.purge(path.join(root, "tsconfig.app.json"));
+				assert.strictEqual(resolve("src", "@/a"), false);
+			});
+
+			it("should work with Windows paths and without realpath", (t, done) => {
+				const { Volume } = require("memfs");
+
+				const files = Volume.fromJSON({
+					"/repo/tsconfig.json": JSON.stringify(
+						solution("./tsconfig.app.json"),
+					),
+					"/repo/tsconfig.app.json": JSON.stringify(app),
+					"/repo/src/a.ts": "",
+					"/tsconfig.json": JSON.stringify(solution("./tsconfig.app.json")),
+					"/tsconfig.app.json": JSON.stringify(app),
+					"/src/a.ts": "",
+				});
+				/** @type {EXPECTED_ANY} */
+				const fileSystem = {};
+				for (const name of [
+					"readFile",
+					"stat",
+					"lstat",
+					"readlink",
+					"readdir",
+				]) {
+					fileSystem[name] = (
+						/** @type {string} */ file,
+						/** @type {EXPECTED_ANY[]} */ ...args
+					) =>
+						/** @type {EXPECTED_ANY} */ (files)[name](
+							file.replace(/^C:/i, "").replace(/\\/g, "/") || "/",
+							...args,
+						);
+				}
+				const cases = [
+					["C:\\repo", "C:\\repo\\src", "C:\\repo\\src\\a.ts"],
+					["C:\\", "C:\\src", "C:\\src\\a.ts"],
+					["/", "/src", "/src/a.ts"],
+				];
+				const next = () => {
+					const item = cases.pop();
+					if (item === undefined) return done();
+					const [root, from, expected] = item;
+					ResolverFactory.createResolver({
+						fileSystem,
+						extensions: [".ts"],
+						symlinks: false,
+						tsconfig: {
+							configFile: `${root}${/[\\/]$/.test(root) ? "" : "\\"}tsconfig.json`,
+							references: "auto",
+						},
+					}).resolve({}, from, "@/a", {}, (err, result) => {
+						if (err) return done(err);
+						assert.strictEqual(result, expected);
+						next();
+					});
+				};
+				next();
+			});
 		});
 
 		it("should apply a symlinked reference under the symlink path too", () => {

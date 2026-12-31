@@ -127,16 +127,16 @@ declare class TsconfigPathsPlugin {
 		callback: (err: Error | null, result?: Tsconfig) => void,
 	): void;
 	/**
-	 * Load referenced tsconfig projects and store in referenceMatchMap
-	 * Simple implementation matching tsconfig-paths-webpack-plugin:
-	 * Just load each reference and store independently
+	 * Load referenced tsconfig projects. Like in tsc, a reference names a
+	 * directory with a tsconfig.json, or a config file when it ends with ".json".
 	 * @param {Resolver} resolver the resolver
 	 * @param {string} context the context
 	 * @param {TsconfigReference[]} references array of references
 	 * @param {Set<string>} fileDependencies the file dependencies
-	 * @param {{ [baseUrl: string]: TsconfigPathsData }} referenceMatchMap the map to populate
+	 * @param {{ [baseUrl: string]: TsconfigPathsData }} referenceMatchMap the map to populate with the tsconfig.json of each directory
+	 * @param {ReferencedProject[]} projects the list to fill, in the order of the references
 	 * @param {(err: Error | null) => void} callback callback
-	 * @param {Set<string>=} visitedRefPaths visited reference config paths (for circular reference detection)
+	 * @param {Map<string, ReferencedProject>=} loadedProjects projects by config path, so that each one loads once
 	 * @returns {void}
 	 */
 	_loadTsconfigReferences(
@@ -147,8 +147,9 @@ declare class TsconfigPathsPlugin {
 		referenceMatchMap: {
 			[baseUrl: string]: Resolver.TsconfigPathsData;
 		},
+		projects: ReferencedProject[],
 		callback: (err: Error | null) => void,
-		visitedRefPaths?: Set<string> | undefined,
+		loadedProjects?: Map<string, ReferencedProject> | undefined,
 	): void;
 	/**
 	 * Load tsconfig.json with extends support
@@ -186,7 +187,13 @@ declare class TsconfigPathsPlugin {
 	): void;
 }
 declare namespace TsconfigPathsPlugin {
-	export { TsconfigCompilerOptions, TsconfigReference, Tsconfig, BuildInputs };
+	export {
+		TsconfigCompilerOptions,
+		TsconfigReference,
+		Tsconfig,
+		ReferencedProject,
+		BuildInputs,
+	};
 }
 import type Resolver from "./Resolver.js";
 declare const READ_FAILED: unique symbol;
@@ -228,6 +235,43 @@ type Tsconfig = {
 	 * Project references
 	 */
 	references?: TsconfigReference[] | undefined;
+	/**
+	 * Files of the project
+	 */
+	files?: string[] | undefined;
+	/**
+	 * Patterns of the files of the project
+	 */
+	include?: string[] | undefined;
+	/**
+	 * Patterns of the files left out of `include`
+	 */
+	exclude?: string[] | undefined;
+};
+/**
+ * A referenced project, with the projects it references itself.
+ */
+type ReferencedProject = {
+	/**
+	 * directory of its config file
+	 */
+	context: string;
+	/**
+	 * whether its config file is the tsconfig.json of the directory
+	 */
+	isDefault: boolean;
+	/**
+	 * its config, `undefined` when it can't be loaded
+	 */
+	config?: Tsconfig | undefined;
+	/**
+	 * its paths data, `undefined` without `paths`
+	 */
+	data?: Resolver.TsconfigPathsData | undefined;
+	/**
+	 * the projects it references
+	 */
+	references: ReferencedProject[];
 };
 type BuildInputs = {
 	/**
