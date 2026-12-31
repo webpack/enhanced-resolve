@@ -2966,6 +2966,66 @@ describe("TsconfigPathsPlugin", () => {
 				assert.strictEqual(resolve("moved/src", "#/b"), false);
 			});
 
+			it("should apply outside includes when the main config is in the symlinked directory", () => {
+				const root = writeFiles({
+					"external/config/tsconfig.json": {
+						references: [{ path: "./sub/a.json" }],
+					},
+					"external/config/sub/a.json": {
+						compilerOptions: { paths: { "@/*": ["../../src/*"] } },
+						include: ["../../src"],
+					},
+					"external/src/a.ts": "",
+				});
+				fs.symlinkSync(
+					path.join(root, "external"),
+					path.join(root, "link"),
+					"junction",
+				);
+				const resolve = createResolve(root, {}, "link/config/tsconfig.json");
+				assert.strictEqual(resolve("external/src", "@/a"), "external/src/a.ts");
+				assert.strictEqual(resolve("link/src", "@/a"), "external/src/a.ts");
+			});
+
+			it("should apply the main config to its real directory", () => {
+				const root = writeFiles({
+					"project/tsconfig.json": {
+						compilerOptions: { paths: { "@/*": ["./src/*"] } },
+					},
+					"project/src/a.ts": "",
+				});
+				fs.symlinkSync(
+					path.join(root, "project"),
+					path.join(root, "link"),
+					"junction",
+				);
+				const resolve = createResolve(root, {}, "link/tsconfig.json");
+				assert.strictEqual(resolve("link/src", "@/a"), "project/src/a.ts");
+				assert.strictEqual(resolve("project/src", "@/a"), "project/src/a.ts");
+			});
+
+			it("should apply the main config through the symlink of a reference", () => {
+				const root = writeFiles({
+					"project/tsconfig.json": {
+						compilerOptions: { paths: { "@/*": ["./src/*"] } },
+						references: [{ path: "../link/app/a.json" }],
+					},
+					"project/src/a.ts": "",
+					"project/packages/app/a.json": {
+						compilerOptions: { paths: { "#/*": ["./*"] } },
+						include: ["src"],
+					},
+					"project/packages/other/b.ts": "",
+				});
+				fs.symlinkSync(
+					path.join(root, "project/packages"),
+					path.join(root, "link"),
+					"junction",
+				);
+				const resolve = createResolve(root, {}, "project/tsconfig.json");
+				assert.strictEqual(resolve("link/other", "@/a"), "project/src/a.ts");
+			});
+
 			it("should keep the fallback of a `baseUrl` through symlinks", () => {
 				const root = writeFiles({
 					"real/tsconfig.json": {

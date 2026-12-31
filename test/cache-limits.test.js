@@ -97,6 +97,7 @@ describe("cache limits", () => {
 				main: dataA,
 				allContexts: { [a]: dataA, [b]: dataB },
 				contextList: [a, b],
+				links: [],
 			})
 		);
 		const first = path.join(b, "f0");

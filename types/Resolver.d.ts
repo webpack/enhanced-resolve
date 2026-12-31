@@ -535,6 +535,7 @@ import type { ResolveOptions } from "./ResolverFactory.js";
  * @property {{ [baseUrl: string]: TsconfigPathsData }} refs referenced tsconfig paths data mapped by baseUrl
  * @property {{ [context: string]: TsconfigPathsData }} allContexts all contexts (main + refs) for quick lookup
  * @property {string[]} contextList precomputed `Object.keys(allContexts)` — read-only; used on the `_selectPathsDataForContext` hot path
+ * @property {[string, string][]} links symlinked directories with their real paths
  * @property {TsconfigProjects | undefined} projects configs chosen by the files they include, `undefined` without any
  * @property {Set<string>} fileDependencies file dependencies
  */
@@ -547,7 +548,6 @@ import type { ResolveOptions } from "./ResolverFactory.js";
  * @typedef {object} TsconfigProjects
  * @property {{ context: string, projects: TsconfigProject[] }[]} byDirectory configs by their directory (absolute path), innermost first
  * @property {TsconfigProject[]} outside configs that include something outside of their directory
- * @property {[string, string][]} links symlinked directories with their real paths
  * @property {boolean} perFile whether files of one directory can use different configs
  */
 /**
@@ -1495,6 +1495,10 @@ type TsconfigPathsMap = {
 	 */
 	contextList: string[];
 	/**
+	 * symlinked directories with their real paths
+	 */
+	links: [string, string][];
+	/**
 	 * configs chosen by the files they include, `undefined` without any
 	 */
 	projects: TsconfigProjects | undefined;
@@ -1525,10 +1529,6 @@ type TsconfigProjects = {
 	 * configs that include something outside of their directory
 	 */
 	outside: TsconfigProject[];
-	/**
-	 * symlinked directories with their real paths
-	 */
-	links: [string, string][];
 	/**
 	 * whether files of one directory can use different configs
 	 */
