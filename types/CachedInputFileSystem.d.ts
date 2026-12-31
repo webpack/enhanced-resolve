@@ -15,12 +15,6 @@ declare class CachedInputFileSystem {
 	_readdirBackend: OperationMergerBackend | CacheBackend;
 	readdir: import("./Resolver.js").Readdir;
 	readdirSync: import("./Resolver.js").ReaddirSync;
-	_lstatListedBackend: OperationMergerBackend | CacheBackend;
-	/**
-	 * `lstat` that may answer a missing file from its directory's cached listing.
-	 * @type {ListedLStat | undefined}
-	 */
-	lstatListed: ListedLStat | undefined;
 	_readFileBackend: OperationMergerBackend | CacheBackend;
 	readFile: import("./Resolver.js").ReadFile;
 	readFileSync: import("./Resolver.js").ReadFileSync;
@@ -63,9 +57,6 @@ declare namespace CachedInputFileSystem {
 		EXPECTED_FUNCTION,
 		EXPECTED_ANY,
 		Provide,
-		Listing,
-		ListingEntry,
-		ListedLStat,
 	};
 }
 declare class OperationMergerBackend {
@@ -134,6 +125,8 @@ declare class CacheBackend {
 			level: Set<string>;
 		}
 	>;
+	/** @type {(() => void) | undefined} */
+	_release: (() => void) | undefined;
 	/** @type {Set<string>[]} */
 	_levels: Set<string>[];
 	_currentLevel: number;
@@ -206,7 +199,6 @@ declare class CacheBackend {
 	): void;
 	/**
 	 * @param {(string | Buffer | URL | number | (string | URL | Buffer | number)[] | Set<string | URL | Buffer | number>)=} what what to purge
-	 * @param {{ exact?: boolean }=} options options; `exact: true` removes only the parents' own entries
 	 */
 	purgeParent(
 		what?:
@@ -218,11 +210,6 @@ declare class CacheBackend {
 					| (string | URL | Buffer | number)[]
 					| Set<string | URL | Buffer | number>
 			  )
-			| undefined,
-		options?:
-			| {
-					exact?: boolean;
-			  }
 			| undefined,
 	): void;
 	/**
@@ -249,19 +236,7 @@ type Provide = (
 	options: EXPECTED_ANY,
 	callback: FileSystemCallback<EXPECTED_ANY>,
 ) => void;
-type Listing = {
-	exact: Set<string>;
-	folded: Set<string> | undefined;
-};
-type ListingEntry = {
-	result: string[];
-};
-type ListedLStat = (
-	path: string,
-	callback: (err: NodeJS.ErrnoException | null, stats?: IStats) => void,
-) => void;
 import type { PathLike } from "./Resolver.js";
 import type { PathOrFileDescriptor } from "./Resolver.js";
 import type { FileSystem } from "./Resolver.js";
 import type { SyncFileSystem } from "./Resolver.js";
-import type { IStats } from "./Resolver.js";

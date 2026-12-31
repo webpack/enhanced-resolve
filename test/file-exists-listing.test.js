@@ -1,536 +1,411 @@
 "use strict";
 
 const assert = require("assert");
-const { Volume } = require("memfs");
-const resolve = require("../");
-const { describe, it } = require("./_runner");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const { CachedInputFileSystem, ResolverFactory } = require("../");
+const { afterEach, beforeEach, describe, it } = require("./_runner");
 
-/**
- * @typedef {(file: string, ...args: unknown[]) => unknown} Method
- * @typedef {(err: NodeJS.ErrnoException | null, result?: unknown) => void} Callback
- * @typedef {(file: string, callback: Callback) => void} Override
- * @typedef {Map<string, { result: string, level: Set<string> }>} StatCache
- */
+/** @import { Stats } from "fs" */
+// eslint-disable-next-line jsdoc/reject-any-type
+/** @typedef {any} EXPECTED_ANY */
+/** @typedef {(err: NodeJS.ErrnoException | null, result?: EXPECTED_ANY) => void} Callback */
+/** @typedef {{ [name: string]: (file: string, callback: Callback) => void }} Overrides */
 
-const names = ["stat", "lstat", "readlink", "readFile", "readdir"];
+const EXTENSIONS = [".ts", ".tsx", ".mjs", ".js"];
+const COUNT = 20;
 
-/**
- * @param {InstanceType<typeof Volume>} volume file system to wrap
- * @param {string[]} calls receives `<method> <path>` per call
- * @param {Record<string, Override>=} overrides methods replacing the volume's
- * @returns {Record<string, Method>} wrapper
- */
-const record = (volume, calls, overrides = {}) => {
-	/** @type {Record<string, Method>} */
-	const wrapper = {};
-	const methods = /** @type {Record<string, Method>} */ (
-		/** @type {unknown} */ (volume)
-	);
-	for (const name of names) {
-		for (const method of [name, `${name}Sync`]) {
-			wrapper[method] = (file, ...args) => {
-				calls.push(`${name} ${file}`);
-				if (overrides[method]) {
-					return overrides[method](file, /** @type {Callback} */ (args[0]));
-				}
-				return methods[method].call(volume, file, ...args);
-			};
-		}
-	}
-	return wrapper;
-};
+describe("missing files answered from directory listings", () => {
+	/** @type {string} */
+	let root;
+	/** @type {string[]} */
+	let calls;
 
-/**
- * @param {Record<string, Method>} wrapper recorded file system
- * @returns {import("../").CachedInputFileSystem} cached file system
- */
-const cached = (wrapper) =>
-	new resolve.CachedInputFileSystem(
-		// @ts-expect-error for tests
-		wrapper,
-		4000,
-	);
+	/**
+	 * @param {string} name file name
+	 * @returns {void}
+	 */
+	const write = (name) => fs.writeFileSync(path.join(root, name), "");
 
-/**
- * @param {import("../").CachedInputFileSystem} fileSystem cached file system
- * @returns {NonNullable<import("../").CachedInputFileSystem["lstatListed"]>} its `lstatListed`
- */
-const listed = (fileSystem) =>
-	/** @type {NonNullable<typeof fileSystem.lstatListed>} */ (
-		fileSystem.lstatListed
-	);
+	beforeEach(() => {
+		root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "listing-"));
+		calls = [];
+		for (let i = 0; i < COUNT; i++) write(`f${i}.js`);
+	});
 
-/**
- * @param {string[]} calls recorded calls
- * @param {string} name method name
- * @returns {string[]} calls of that method
- */
-const callsOf = (calls, name) =>
-	calls.filter((call) => call.startsWith(`${name} `));
+	afterEach(() => {
+		fs.rmSync(root, { recursive: true });
+	});
 
-/**
- * @param {string} code error code
- * @returns {NodeJS.ErrnoException} error
- */
-const error = (code) => Object.assign(new Error(code), { code });
-
-describe("FileExistsPlugin with directory listings", () => {
-	it("should answer missing extensions from one listing", (t, done) => {
-		const calls = [];
-		const fileSystem = cached(
-			record(Volume.fromJSON({ "/p/f.js": "", "/p/g.css": "" }), calls),
-		);
-		const resolver = resolve.ResolverFactory.createResolver({
-			fileSystem,
-			extensions: [".ts", ".tsx", ".mjs", ".js"],
-		});
-		const missingDependencies = new Set();
-		resolver.resolve(
-			{},
-			"/p",
-			"./f",
-			{ missingDependencies },
-			(err, result) => {
-				if (err) return done(err);
-				assert.strictEqual(result, "/p/f.js");
-				assert.deepStrictEqual(callsOf(calls, "readdir"), ["readdir /p"]);
-				assert.deepStrictEqual(
-					callsOf(calls, "lstat").filter((call) =>
-						call.startsWith("lstat /p/"),
-					),
-					["lstat /p/f.js"],
+	/**
+	 * Directories were just created, but look `age` ms older.
+	 * @param {Overrides=} overrides methods to replace
+	 * @param {number=} duration cache duration
+	 * @param {number=} age how much older directories look
+	 * @returns {CachedInputFileSystem} cached file system that records its calls
+	 */
+	const createFileSystem = (
+		overrides = {},
+		duration = 4000,
+		age = 1000 * 1000,
+	) => {
+		const fileSystem = Object.create(fs);
+		const methods = /** @type {EXPECTED_ANY} */ (fs);
+		const record = (/** @type {string} */ name) => {
+			fileSystem[name] = (
+				/** @type {string} */ file,
+				/** @type {EXPECTED_ANY[]} */ ...args
+			) => {
+				calls.push(`${name} ${path.relative(root, file) || "."}`);
+				if (overrides[name]) return overrides[name](file, args[0]);
+				const callback = args.pop();
+				methods[name](
+					file,
+					...args,
+					(/** @type {Error | null} */ err, /** @type {Stats} */ result) => {
+						if (!err && name === "stat") {
+							result.mtimeMs -= age;
+							result.ctimeMs -= age;
+						}
+						callback(err, result);
+					},
 				);
-				for (const file of ["/p/f", "/p/f.ts", "/p/f.tsx", "/p/f.mjs"]) {
-					assert.ok(missingDependencies.has(file), file);
-				}
-				done();
-			},
-		);
-	});
+			};
+		};
+		for (const name of ["lstat", "stat", "readdir"]) record(name);
+		return new CachedInputFileSystem(fileSystem, duration);
+	};
 
-	it("should pass over a missing directory without lstat", (t, done) => {
-		const calls = [];
-		const resolver = resolve.ResolverFactory.createResolver({
-			fileSystem: cached(record(Volume.fromJSON({ "/p/f.js": "" }), calls)),
-			alias: { x: ["/p/q/f", "/p/f"] },
-			extensions: [".js"],
-		});
-		const missingDependencies = new Set();
-		resolver.resolve({}, "/p", "x", { missingDependencies }, (err, result) => {
-			if (err) return done(err);
-			assert.strictEqual(result, "/p/f.js");
-			assert.deepStrictEqual(
-				calls.filter((call) => call.startsWith("lstat /p/q/")),
-				[],
-			);
-			assert.ok(missingDependencies.has("/p/q/f.js"));
-			done();
-		});
-	});
-
-	it("should ask lstat for a name differing only in case", (t, done) => {
-		const calls = [];
-		const volume = Volume.fromJSON({ "/p/F.js": "" });
-		const fileSystem = cached(
-			record(volume, calls, {
-				// A case-insensitive file system finds `F.js` for `f.js`
-				lstat: (file, callback) =>
-					volume.lstat(file.replace("/f.js", "/F.js"), callback),
-			}),
-		);
-		const resolver = resolve.ResolverFactory.createResolver({
-			fileSystem,
-			extensions: [".js"],
-		});
-		resolver.resolve({}, "/p", "./f", {}, (err, result) => {
-			if (err) return done(err);
-			assert.strictEqual(result, "/p/f.js");
-			done();
-		});
-	});
-
-	it("should ask lstat for a name in another Unicode form", (t, done) => {
-		const decomposed = "/p/e\u0301.js";
-		const volume = Volume.fromJSON({ [decomposed]: "" });
-		const fileSystem = cached(
-			record(volume, [], {
-				// A normalization-insensitive file system finds either form
-				lstat: (file, callback) =>
-					volume.lstat(file.normalize("NFD"), callback),
-			}),
-		);
-		const resolver = resolve.ResolverFactory.createResolver({ fileSystem });
-		resolver.resolve({}, "/p", "./\u00E9.js", {}, (err, result) => {
-			if (err) return done(err);
-			assert.strictEqual(result, "/p/\u00E9.js");
-			done();
-		});
-	});
-
-	it("should ask lstat when the directory can't be listed", (t, done) => {
-		const calls = [];
-		const fileSystem = cached(
-			record(Volume.fromJSON({ "/p/f.js": "" }), calls, {
-				readdir: (file, callback) => callback(error("EACCES")),
-			}),
-		);
-		const resolver = resolve.ResolverFactory.createResolver({
-			fileSystem,
-			extensions: [".ts", ".js"],
-		});
-		resolver.resolve({}, "/p", "./f", {}, (err, result) => {
-			if (err) return done(err);
-			assert.strictEqual(result, "/p/f.js");
-			assert.ok(calls.includes("lstat /p/f.ts"));
-			done();
-		});
-	});
-
-	it("should ask lstat when the listing isn't a list of names", (t, done) => {
-		const calls = [];
-		const fileSystem = cached(
-			record(Volume.fromJSON({ "/p/f.js": "" }), calls, {
-				readdir: (file, callback) => callback(null, [Buffer.from("f.js")]),
-			}),
-		);
-		const resolver = resolve.ResolverFactory.createResolver({
-			fileSystem,
-			extensions: [".ts", ".js"],
-		});
-		resolver.resolve({}, "/p", "./f", {}, (err, result) => {
-			if (err) return done(err);
-			assert.strictEqual(result, "/p/f.js");
-			assert.ok(calls.includes("lstat /p/f.ts"));
-			done();
-		});
-	});
-
-	it("should list the root directory for a file in it", (t, done) => {
-		const calls = [];
-		const fileSystem = cached(record(Volume.fromJSON({ "/f.js": "" }), calls));
-		const resolver = resolve.ResolverFactory.createResolver({
-			fileSystem,
-			extensions: [".ts", ".js"],
-		});
-		resolver.resolve({}, "/", "./f", {}, (err, result) => {
-			if (err) return done(err);
-			assert.strictEqual(result, "/f.js");
-			assert.ok(calls.includes("readdir /"));
-			assert.ok(!calls.includes("lstat /f.ts"));
-			done();
-		});
-	});
-
-	it("should not list directories without a cached file system", (t, done) => {
-		const calls = [];
-		const resolver = resolve.ResolverFactory.createResolver({
-			// @ts-expect-error for tests
-			fileSystem: record(Volume.fromJSON({ "/p/f.js": "" }), calls),
-			extensions: [".ts", ".js"],
-		});
-		resolver.resolve({}, "/p", "./f", {}, (err, result) => {
-			if (err) return done(err);
-			assert.strictEqual(result, "/p/f.js");
-			assert.deepStrictEqual(callsOf(calls, "readdir"), []);
-			done();
-		});
-	});
-
-	it("should find a file created after an exact purge", (t, done) => {
-		const volume = Volume.fromJSON({ "/p/g.js": "" });
-		const fileSystem = cached(record(volume, []));
-		const resolver = resolve.ResolverFactory.createResolver({
-			fileSystem,
-			extensions: [".js"],
-		});
-		resolver.resolve({}, "/p", "./f", {}, (err) => {
-			assert.ok(err);
-			volume.writeFileSync("/p/f.js", "");
-			// webpack purges a path it stops watching exactly
-			fileSystem.purge(["/p/f.js"], { exact: true });
-			resolver.resolve({}, "/p", "./f", {}, (err, result) => {
-				if (err) return done(err);
-				assert.strictEqual(result, "/p/f.js");
-				done();
-			});
-		});
-	});
-
-	it("should find a file created in the root after an exact purge", (t, done) => {
-		const volume = Volume.fromJSON({ "/f.js": "" });
-		const fileSystem = cached(record(volume, []));
-		const resolver = resolve.ResolverFactory.createResolver({
-			fileSystem,
-			extensions: [".ts", ".js"],
-		});
-		resolver.resolve({}, "/", "./f", {}, (err, result) => {
-			if (err) return done(err);
-			assert.strictEqual(result, "/f.js");
-			volume.writeFileSync("/f.ts", "");
-			fileSystem.purge("/f.ts", { exact: true });
-			resolver.resolve({}, "/", "./f", {}, (err, result) => {
-				if (err) return done(err);
-				assert.strictEqual(result, "/f.ts");
-				done();
-			});
-		});
-	});
-
-	it("should find a file created after a purge with readdirPrefix", (t, done) => {
-		const volume = Volume.fromJSON({ "/p/f.js": "" });
-		const fileSystem = cached(record(volume, []));
-		const resolver = resolve.ResolverFactory.createResolver({
-			fileSystem,
-			extensions: [".ts", ".js"],
-		});
-		resolver.resolve({}, "/p", "./f", {}, (err, result) => {
-			if (err) return done(err);
-			assert.strictEqual(result, "/p/f.js");
-			volume.writeFileSync("/p/f.ts", "");
-			fileSystem.purge(new Set(["/p/f.ts"]), {
-				exact: true,
-				readdirPrefix: true,
-			});
-			resolver.resolve({}, "/p", "./f", {}, (err, result) => {
-				if (err) return done(err);
-				assert.strictEqual(result, "/p/f.ts");
-				done();
-			});
-		});
-	});
-
-	it("should ask lstat for a name with another small sigma", (t, done) => {
-		const calls = [];
-		const fileSystem = cached(
-			record(Volume.fromJSON({ "/p/\u03C2.js": "" }), calls),
-		);
-		listed(fileSystem)("/p/\u03A3.js", () => {
-			assert.ok(calls.includes("lstat /p/\u03A3.js"));
-			done();
-		});
-	});
-
-	it("should ask lstat for a path with a backslash", (t, done) => {
-		const calls = [];
-		const fileSystem = cached(
-			record(Volume.fromJSON({ "/p/f.js": "" }), calls),
-		);
-		listed(fileSystem)("C:\\p\\f.js", () => {
-			// Windows finds the file, others don't
-			assert.deepStrictEqual(calls, ["lstat C:\\p\\f.js"]);
-			done();
-		});
-	});
-
-	it("should not list directories when nothing is cached", (t, done) => {
-		const calls = [];
-		const resolver = resolve.ResolverFactory.createResolver({
-			fileSystem: new resolve.CachedInputFileSystem(
-				// @ts-expect-error for tests
-				record(Volume.fromJSON({ "/p/f.js": "" }), calls),
-				0,
-			),
-			extensions: [".ts", ".js"],
-		});
-		resolver.resolve({}, "/p", "./f", {}, (err, result) => {
-			if (err) return done(err);
-			assert.strictEqual(result, "/p/f.js");
-			assert.deepStrictEqual(callsOf(calls, "readdir"), []);
-			done();
-		});
-	});
-
-	it("should find a file created after its purge", (t, done) => {
-		const volume = Volume.fromJSON({ "/p/g.js": "" });
-		const fileSystem = cached(record(volume, []));
-		const resolver = resolve.ResolverFactory.createResolver({
-			fileSystem,
-			extensions: [".js"],
-		});
-		resolver.resolve({}, "/p", "./f", {}, (err) => {
-			assert.ok(err);
-			volume.writeFileSync("/p/f.js", "");
-			fileSystem.purge("/p/f.js");
-			resolver.resolve({}, "/p", "./f", {}, (err, result) => {
-				if (err) return done(err);
-				assert.strictEqual(result, "/p/f.js");
-				done();
-			});
-		});
-	});
-
-	it("should find a file created after its directory was listed", (t, done) => {
-		const volume = Volume.fromJSON({ "/p/g.js": "" });
-		const resolver = resolve.ResolverFactory.createResolver({
-			fileSystem: cached(record(volume, [])),
-			extensions: [".js"],
-		});
-		resolver.resolve({}, "/p", "./g", {}, (err) => {
-			if (err) return done(err);
-			// a loader writes files while webpack builds, which purges nothing
-			volume.writeFileSync("/p/f.js", "");
-			const fileDependencies = new Set();
-			resolver.resolve({}, "/p", "./f", { fileDependencies }, (err, result) => {
-				if (err) return done(err);
-				assert.strictEqual(result, "/p/f.js");
-				assert.ok(fileDependencies.has("/p/f.js"));
-				done();
-			});
-		});
-	});
-
-	it("should find a file whose directory was created after a miss", (t, done) => {
-		const volume = Volume.fromJSON({ "/p/g.js": "" });
-		const resolver = resolve.ResolverFactory.createResolver({
-			fileSystem: cached(record(volume, [])),
-			extensions: [".js"],
-		});
-		resolver.resolve({}, "/p", "./q/g", {}, (err) => {
-			assert.ok(err);
-			volume.mkdirSync("/p/q");
-			volume.writeFileSync("/p/q/f.js", "");
-			resolver.resolve({}, "/p", "./q/f", {}, (err, result) => {
-				if (err) return done(err);
-				assert.strictEqual(result, "/p/q/f.js");
-				done();
-			});
-		});
-	});
-
-	it("should yield a file created after its directory was listed", (t, done) => {
-		const volume = Volume.fromJSON({ "/p/g.js": "" });
-		const resolver = resolve.ResolverFactory.createResolver({
-			fileSystem: cached(record(volume, [])),
-			extensions: [".js"],
-		});
-		resolver.resolve({}, "/p", "./g", {}, (err) => {
-			if (err) return done(err);
-			volume.writeFileSync("/p/f.js", "");
-			/** @type {(string | false)[]} */
-			const paths = [];
-			resolver.resolve(
+	/**
+	 * @param {EXPECTED_ANY} fileSystem file system
+	 * @param {string} request request
+	 * @param {string[]=} extensions extensions
+	 * @returns {Promise<string | false>} name of the file found
+	 */
+	const resolve = (fileSystem, request, extensions = EXTENSIONS) =>
+		new Promise((fulfill) => {
+			ResolverFactory.createResolver({ fileSystem, extensions }).resolve(
 				{},
-				"/p",
-				"./f",
-				{ yield: (request) => paths.push(request.path || false) },
-				(err) => {
-					if (err) return done(err);
-					assert.deepStrictEqual(paths, ["/p/f.js"]);
-					done();
-				},
+				root,
+				request,
+				{},
+				(err, result) => fulfill(!err && path.basename(String(result))),
 			);
 		});
+
+	/**
+	 * @param {CachedInputFileSystem} fileSystem file system
+	 * @param {string} file file
+	 * @returns {Promise<EXPECTED_ANY>} the error or the stats
+	 */
+	const lstat = (fileSystem, file) =>
+		new Promise((fulfill) => {
+			/** @type {EXPECTED_ANY} */
+			(fileSystem).lstat(
+				file,
+				(/** @type {Error | null} */ err, /** @type {Stats} */ stats) =>
+					fulfill(err || stats),
+			);
+		});
+
+	/**
+	 * Looks up enough files to have the directory listed.
+	 * @param {EXPECTED_ANY} fileSystem file system
+	 * @returns {Promise<void>} once it is
+	 */
+	const warm = async (fileSystem) => {
+		for (let i = 0; i < 120; i++) {
+			await lstat(fileSystem, path.join(root, `warm${i}`));
+		}
+		// a listing in progress isn't waited for
+		await new Promise((fulfill) => {
+			setTimeout(fulfill, 20);
+		});
+	};
+
+	/**
+	 * @param {string} name method name
+	 * @returns {string[]} files the method was called for
+	 */
+	const callsOf = (name) =>
+		calls
+			.filter((call) => call.startsWith(`${name} `))
+			.map((call) => call.slice(name.length + 1));
+
+	// On Windows every file is asked for
+	const listedIt = process.platform === "win32" ? () => {} : it;
+
+	listedIt("should ask only for the file found and its directory", async () => {
+		const fileSystem = createFileSystem();
+		await warm(fileSystem);
+		assert.deepStrictEqual(callsOf("readdir"), ["."]);
+		calls.length = 0;
+		assert.strictEqual(await resolve(fileSystem, "./f9"), "f9.js");
+		assert.deepStrictEqual(callsOf("lstat"), ["f9.js"]);
+		assert.deepStrictEqual(
+			callsOf("stat").filter((file) => file === "."),
+			["."],
+		);
 	});
 
-	it("should drop a cached miss with its directory's listing", (t, done) => {
-		const volume = Volume.fromJSON({ "/p/g.js": "" });
-		const fileSystem = cached(record(volume, []));
-		const resolver = resolve.ResolverFactory.createResolver({
-			fileSystem,
-			alias: { x: ["/p/f", "/p/g"] },
-			extensions: [".js"],
+	listedIt("should share comparisons between concurrent lookups", async () => {
+		const fileSystem = createFileSystem();
+		await warm(fileSystem);
+		calls.length = 0;
+		await Promise.all(
+			Array.from({ length: 10 }, (_, i) => resolve(fileSystem, `./f${i + 10}`)),
+		);
+		assert.strictEqual(callsOf("lstat").length, 10);
+		assert.ok(callsOf("stat").filter((file) => file === ".").length < 10);
+	});
+
+	it("should prefer a file created after the listing", async () => {
+		const fileSystem = createFileSystem();
+		await warm(fileSystem);
+		write("f9.ts");
+		assert.strictEqual(await resolve(fileSystem, "./f9"), "f9.ts");
+	});
+
+	it("should prefer a file created while the directory is compared", async () => {
+		let armed = false;
+		/** @type {(result: string | false) => void} */
+		let done = () => {};
+		const fileSystem = createFileSystem({
+			stat: (file, callback) => {
+				fs.stat(file, (err, stats) => {
+					if (stats) {
+						stats.mtimeMs -= 1e6;
+						stats.ctimeMs -= 1e6;
+					}
+					if (armed && file === root) {
+						armed = false;
+						write("f9.ts");
+						resolve(fileSystem, "./f9").then((result) => {
+							done(result);
+						});
+					}
+					callback(err, stats);
+				});
+			},
 		});
-		resolver.resolve({}, "/p", "x", {}, (err, result) => {
-			if (err) return done(err);
-			assert.strictEqual(result, "/p/g.js");
-			volume.writeFileSync("/p/f.js", "");
-			fileSystem.purge("/p/h.js", { exact: true });
-			resolver.resolve({}, "/p", "x", {}, (err, result) => {
-				if (err) return done(err);
-				assert.strictEqual(result, "/p/f.js");
-				done();
+		await warm(fileSystem);
+		const result = new Promise((fulfill) => {
+			done = fulfill;
+		});
+		armed = true;
+		await resolve(fileSystem, "./f8");
+		if (armed) return;
+		assert.strictEqual(await result, "f9.ts");
+	});
+
+	it("should not list a directory that just changed", async () => {
+		const fileSystem = createFileSystem({}, 4000, 0);
+		await warm(fileSystem);
+		assert.deepStrictEqual(callsOf("readdir"), []);
+	});
+
+	it("should not list a directory for a few files", async () => {
+		const fileSystem = createFileSystem();
+		await resolve(fileSystem, "./f0");
+		for (let i = 0; i < 120; i++) {
+			await lstat(fileSystem, path.join(root, `none${i}`, "f"));
+		}
+		assert.deepStrictEqual(callsOf("readdir"), []);
+	});
+
+	it("should not list a large directory for a few files", async () => {
+		const fileSystem = createFileSystem({
+			stat: (file, callback) => {
+				fs.stat(file, (err, stats) => {
+					if (stats) {
+						stats.mtimeMs = 0;
+						stats.ctimeMs = 0;
+						stats.size = 1e6;
+					}
+					callback(err, stats);
+				});
+			},
+		});
+		await warm(fileSystem);
+		assert.deepStrictEqual(callsOf("readdir"), []);
+	});
+
+	/** @type {{ [when: string]: Overrides[""] }} */
+	const unlistable = {
+		"it can't be listed": (file, callback) => callback(new Error("EACCES")),
+		"listing it throws": () => {
+			throw new Error("not implemented");
+		},
+		"the listing has no names": (file, callback) =>
+			callback(null, [Buffer.from("f0.js")]),
+	};
+
+	it("should ask for each file when a directory can't be listed", async () => {
+		for (const when of Object.keys(unlistable)) {
+			const fileSystem = createFileSystem({ readdir: unlistable[when] });
+			await warm(fileSystem);
+			calls.length = 0;
+			assert.strictEqual(await resolve(fileSystem, "./f9"), "f9.js", when);
+			assert.ok(callsOf("lstat").includes("f9.ts"), when);
+		}
+	});
+
+	it("should ask for each file of an unknown file system", async () => {
+		const fileSystem = createFileSystem({
+			stat: (file, callback) =>
+				fs.stat(file, (err, stats) => callback(err, stats && { ...stats })),
+		});
+		await warm(fileSystem);
+		assert.deepStrictEqual(callsOf("readdir"), []);
+	});
+
+	it("should not list a missing directory", async () => {
+		const fileSystem = createFileSystem();
+		for (let i = 0; i < 120; i++) {
+			const err = await lstat(fileSystem, path.join(root, "none", `f${i}`));
+			assert.strictEqual(err.code, "ENOENT");
+		}
+		assert.deepStrictEqual(callsOf("readdir"), []);
+	});
+
+	listedIt("should ask for a name equal apart from case or form", async () => {
+		write("\u03C2.js");
+		write("\u03AA\u0301.js");
+		write("e\u0301.js");
+		const fileSystem = createFileSystem();
+		await warm(fileSystem);
+		calls.length = 0;
+		const names = ["F1.JS", "\u03A3.js", "\u0390.js", "\u00E9.js"];
+		for (const name of names) await lstat(fileSystem, path.join(root, name));
+		assert.deepStrictEqual(callsOf("lstat"), names);
+		assert.strictEqual(
+			(await lstat(fileSystem, path.join(root, "\u00E8.js"))).code,
+			"ENOENT",
+		);
+		assert.deepStrictEqual(callsOf("lstat"), names);
+	});
+
+	it("should report a missing file like the file system", async () => {
+		const file = path.join(root, "none.js");
+		const fileSystem = createFileSystem();
+		await warm(fileSystem);
+		const actual = await lstat(fileSystem, file);
+		const expected = await new Promise((fulfill) => {
+			fs.lstat(file, fulfill);
+		});
+		assert.strictEqual(actual.message, expected.message);
+		assert.deepStrictEqual({ ...actual }, { ...expected });
+	});
+
+	it("should ask for paths that don't name an entry", async () => {
+		const fileSystem = createFileSystem();
+		await warm(fileSystem);
+		for (const file of [`${root}/`, `${root}/.`, `${root}/..`]) {
+			assert.ok((await lstat(fileSystem, file)).isDirectory());
+		}
+		assert.strictEqual(
+			(await lstat(fileSystem, "no-directory")).code,
+			"ENOENT",
+		);
+	});
+
+	it("should pass options on", async () => {
+		const stats = await new Promise((fulfill, reject) => {
+			/** @type {EXPECTED_ANY} */
+			(createFileSystem()).lstat(
+				path.join(root, "f0.js"),
+				{ bigint: true },
+				(
+					/** @type {Error | null} */ err,
+					/** @type {EXPECTED_ANY} */ result,
+				) => (err ? reject(err) : fulfill(result)),
+			);
+		});
+		assert.strictEqual(typeof stats.size, "bigint");
+	});
+
+	it("should not list directories without a cache", async () => {
+		const fileSystem = createFileSystem({}, 0);
+		await warm(fileSystem);
+		assert.deepStrictEqual(callsOf("readdir"), []);
+	});
+
+	listedIt("should list again after a purge", async () => {
+		const fileSystem = createFileSystem();
+		await warm(fileSystem);
+		fileSystem.purge();
+		await warm(fileSystem);
+		assert.deepStrictEqual(callsOf("readdir"), [".", "."]);
+	});
+
+	listedIt("should drop listings once everything expired", async () => {
+		const fileSystem = createFileSystem({}, 50);
+		await warm(fileSystem);
+		await new Promise((fulfill) => {
+			setTimeout(fulfill, 200);
+		});
+		await warm(fileSystem);
+		assert.deepStrictEqual(callsOf("readdir"), [".", "."]);
+	});
+
+	it("should use a replaced `lstat`", async () => {
+		const fileSystem = createFileSystem();
+		await warm(fileSystem);
+		const cached = /** @type {EXPECTED_ANY} */ (fileSystem).lstat;
+		const wrapped = Object.create(fileSystem);
+		wrapped.lstat = (
+			/** @type {string} */ file,
+			/** @type {Callback} */ callback,
+		) =>
+			cached(
+				file.endsWith("f9.ts") ? path.join(root, "f9.js") : file,
+				callback,
+			);
+		assert.strictEqual(await resolve(wrapped, "./f9"), "f9.ts");
+	});
+
+	it("should find a file created in the callback of a missing one", async () => {
+		const fileSystem = createFileSystem();
+		await warm(fileSystem);
+		const stats = await new Promise((fulfill) => {
+			/** @type {EXPECTED_ANY} */
+			(fileSystem).lstat(path.join(root, "none.js"), () => {
+				write("other.js");
+				fulfill(lstat(fileSystem, path.join(root, "other.js")));
 			});
 		});
+		assert.ok(stats.isFile());
 	});
 
-	it("should not keep a listing read before a purge", (t, done) => {
-		const volume = Volume.fromJSON({ "/p/both.js": "", "/p/first.js": "" });
+	it("should pass many missing files", async () => {
+		const fileSystem = createFileSystem();
+		await warm(fileSystem);
+		const extensions = Array.from({ length: 300 }, (_, i) => `.x${i}`);
+		assert.strictEqual(
+			await resolve(fileSystem, "./f9", [...extensions, ".js"]),
+			"f9.js",
+		);
+	});
+
+	it("should not store what was read before a purge", async () => {
 		/** @type {(() => void) | undefined} */
 		let release;
-		const fileSystem = cached(
-			record(volume, [], {
-				readdir: (file, callback) => {
-					const names = volume.readdirSync(file);
-					if (release) return callback(null, names);
-					release = () => callback(null, names);
-				},
-			}),
-		);
-		const resolver = resolve.ResolverFactory.createResolver({
-			fileSystem,
-			extensions: [".ts", ".js"],
-		});
-		resolver.resolve({}, "/p", "./first", {}, (err) => {
-			if (err) return done(err);
-			resolver.resolve({}, "/p", "./both", {}, (err, result) => {
-				if (err) return done(err);
-				assert.strictEqual(result, "/p/both.ts");
-				done();
-			});
-		});
-		const wait = () => {
-			if (!release) return setTimeout(wait, 5);
-			volume.writeFileSync("/p/both.ts", "");
-			fileSystem.purge("/p/both.ts", { exact: true });
-			release();
-		};
-		wait();
-	});
-
-	it("should ask lstat for a name equal after a second normalization", (t, done) => {
-		const calls = [];
-		const fileSystem = cached(
-			record(Volume.fromJSON({ "/p/\u03AA\u0301.js": "" }), calls),
-		);
-		listed(fileSystem)("/p/\u0390.js", () => {
-			assert.ok(calls.includes("lstat /p/\u0390.js"));
-			done();
-		});
-	});
-
-	it("should keep an entry added while the file system was asked", (t, done) => {
-		const fileSystem = cached(record(Volume.fromJSON({ "/p/f.js": "" }), []));
-		const { _statBackend: backend } =
-			/** @type {{ _statBackend: { _data: StatCache } }} */ (
-				/** @type {unknown} */ (fileSystem)
-			);
-		fileSystem.stat("/p/virtual.js", () => {
-			assert.strictEqual(fileSystem.statSync("/p/virtual.js"), "virtual");
-			done();
-		});
-		// webpack-virtual-modules writes to the cache like this
-		backend._data.set("/p/virtual.js", { result: "virtual", level: new Set() });
-	});
-
-	for (const [
-		when,
-		duration,
-		drop,
-	] of /** @type {[string, number, (fileSystem: import("../").CachedInputFileSystem, next: () => void) => void][]} */ ([
-		[
-			"a purge",
-			4000,
-			(fileSystem, next) => {
-				fileSystem.purge("/p/new.js", { exact: true });
-				next();
+		const file = path.join(root, "late.js");
+		const fileSystem = createFileSystem({
+			lstat: (file, callback) => {
+				if (release) return fs.lstat(file, callback);
+				release = () =>
+					callback(Object.assign(new Error("missing"), { code: "ENOENT" }));
 			},
-		],
-		["its cache expired", 50, (fileSystem, next) => setTimeout(next, 200)],
-	])) {
-		it(`should read a listing array reused by the file system again after ${when}`, (t, done) => {
-			const entries = ["a.js"];
-			const fileSystem = new resolve.CachedInputFileSystem(
-				// @ts-expect-error for tests
-				record(Volume.fromJSON({ "/p/new.js": "" }), [], {
-					readdir: (file, callback) => callback(null, entries),
-				}),
-				duration,
-			);
-			listed(fileSystem)("/p/new.js", (err) => {
-				assert.strictEqual(err && err.code, "ENOENT");
-				entries.push("new.js");
-				drop(fileSystem, () => listed(fileSystem)("/p/new.js", done));
-			});
 		});
-	}
+		const first = lstat(fileSystem, file);
+		write("late.js");
+		fileSystem.purge(file);
+		const second = lstat(fileSystem, file);
+		/** @type {() => void} */ (release)();
+		assert.strictEqual((await first).code, "ENOENT");
+		assert.ok((await second).isFile());
+		assert.ok((await lstat(fileSystem, file)).isFile());
+	});
 });
