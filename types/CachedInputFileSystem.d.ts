@@ -64,6 +64,7 @@ declare namespace CachedInputFileSystem {
 		EXPECTED_ANY,
 		Provide,
 		Listing,
+		ListingEntry,
 		ListedLStat,
 	};
 }
@@ -232,6 +233,9 @@ type Provide = (
 type Listing = {
 	exact: Set<string>;
 	folded: Set<string> | undefined;
+};
+type ListingEntry = {
+	result: string[];
 };
 type ListedLStat = (
 	path: string,

@@ -501,4 +501,36 @@ describe("FileExistsPlugin with directory listings", () => {
 		// webpack-virtual-modules writes to the cache like this
 		backend._data.set("/p/virtual.js", { result: "virtual", level: new Set() });
 	});
+
+	for (const [
+		when,
+		duration,
+		drop,
+	] of /** @type {[string, number, (fileSystem: import("../").CachedInputFileSystem, next: () => void) => void][]} */ ([
+		[
+			"a purge",
+			4000,
+			(fileSystem, next) => {
+				fileSystem.purge("/p/new.js", { exact: true });
+				next();
+			},
+		],
+		["its cache expired", 50, (fileSystem, next) => setTimeout(next, 200)],
+	])) {
+		it(`should read a listing array reused by the file system again after ${when}`, (t, done) => {
+			const entries = ["a.js"];
+			const fileSystem = new resolve.CachedInputFileSystem(
+				// @ts-expect-error for tests
+				record(Volume.fromJSON({ "/p/new.js": "" }), [], {
+					readdir: (file, callback) => callback(null, entries),
+				}),
+				duration,
+			);
+			listed(fileSystem)("/p/new.js", (err) => {
+				assert.strictEqual(err && err.code, "ENOENT");
+				entries.push("new.js");
+				drop(fileSystem, () => listed(fileSystem)("/p/new.js", done));
+			});
+		});
+	}
 });
