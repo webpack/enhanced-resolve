@@ -18,9 +18,9 @@ declare class CachedInputFileSystem {
 	_lstatListedBackend: OperationMergerBackend | CacheBackend;
 	/**
 	 * `lstat` that may answer a missing file from its directory's cached listing.
-	 * @type {FileSystem["lstat"]}
+	 * @type {ListedLStat | undefined}
 	 */
-	lstatListed: FileSystem["lstat"];
+	lstatListed: ListedLStat | undefined;
 	_readFileBackend: OperationMergerBackend | CacheBackend;
 	readFile: import("./Resolver.js").ReadFile;
 	readFileSync: import("./Resolver.js").ReadFileSync;
@@ -64,6 +64,7 @@ declare namespace CachedInputFileSystem {
 		EXPECTED_ANY,
 		Provide,
 		Listing,
+		ListedLStat,
 	};
 }
 declare class OperationMergerBackend {
@@ -216,7 +217,6 @@ declare class CacheBackend {
 	_enterSyncModeWhenIdle(): void;
 	_enterIdleMode(): void;
 }
-import type { FileSystem } from "./Resolver.js";
 type BaseFileSystem = FileSystem & SyncFileSystem;
 /**
  * <T>
@@ -233,6 +233,12 @@ type Listing = {
 	exact: Set<string>;
 	folded: Set<string> | undefined;
 };
+type ListedLStat = (
+	path: string,
+	callback: (err: NodeJS.ErrnoException | null, stats?: IStats) => void,
+) => void;
 import type { PathLike } from "./Resolver.js";
 import type { PathOrFileDescriptor } from "./Resolver.js";
+import type { FileSystem } from "./Resolver.js";
 import type { SyncFileSystem } from "./Resolver.js";
+import type { IStats } from "./Resolver.js";

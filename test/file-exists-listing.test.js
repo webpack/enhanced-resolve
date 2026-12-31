@@ -9,6 +9,7 @@ const { describe, it } = require("./_runner");
  * @typedef {(file: string, ...args: unknown[]) => unknown} Method
  * @typedef {(err: NodeJS.ErrnoException | null, result?: unknown) => void} Callback
  * @typedef {(file: string, callback: Callback) => void} Override
+ * @typedef {Map<string, { result: string, level: Set<string> }>} StatCache
  */
 
 const names = ["stat", "lstat", "readlink", "readFile", "readdir"];
@@ -419,5 +420,85 @@ describe("FileExistsPlugin with directory listings", () => {
 				},
 			);
 		});
+	});
+
+	it("should drop a cached miss with its directory's listing", (t, done) => {
+		const volume = Volume.fromJSON({ "/p/g.js": "" });
+		const fileSystem = cached(record(volume, []));
+		const resolver = resolve.ResolverFactory.createResolver({
+			fileSystem,
+			alias: { x: ["/p/f", "/p/g"] },
+			extensions: [".js"],
+		});
+		resolver.resolve({}, "/p", "x", {}, (err, result) => {
+			if (err) return done(err);
+			assert.strictEqual(result, "/p/g.js");
+			volume.writeFileSync("/p/f.js", "");
+			fileSystem.purge("/p/h.js", { exact: true });
+			resolver.resolve({}, "/p", "x", {}, (err, result) => {
+				if (err) return done(err);
+				assert.strictEqual(result, "/p/f.js");
+				done();
+			});
+		});
+	});
+
+	it("should not keep a listing read before a purge", (t, done) => {
+		const volume = Volume.fromJSON({ "/p/both.js": "", "/p/first.js": "" });
+		/** @type {(() => void) | undefined} */
+		let release;
+		const fileSystem = cached(
+			record(volume, [], {
+				readdir: (file, callback) => {
+					const names = volume.readdirSync(file);
+					if (release) return callback(null, names);
+					release = () => callback(null, names);
+				},
+			}),
+		);
+		const resolver = resolve.ResolverFactory.createResolver({
+			fileSystem,
+			extensions: [".ts", ".js"],
+		});
+		resolver.resolve({}, "/p", "./first", {}, (err) => {
+			if (err) return done(err);
+			resolver.resolve({}, "/p", "./both", {}, (err, result) => {
+				if (err) return done(err);
+				assert.strictEqual(result, "/p/both.ts");
+				done();
+			});
+		});
+		const wait = () => {
+			if (!release) return setTimeout(wait, 5);
+			volume.writeFileSync("/p/both.ts", "");
+			fileSystem.purge("/p/both.ts", { exact: true });
+			release();
+		};
+		wait();
+	});
+
+	it("should ask lstat for a name equal after a second normalization", (t, done) => {
+		const calls = [];
+		const fileSystem = cached(
+			record(Volume.fromJSON({ "/p/\u03AA\u0301.js": "" }), calls),
+		);
+		listed(fileSystem)("/p/\u0390.js", () => {
+			assert.ok(calls.includes("lstat /p/\u0390.js"));
+			done();
+		});
+	});
+
+	it("should keep an entry added while the file system was asked", (t, done) => {
+		const fileSystem = cached(record(Volume.fromJSON({ "/p/f.js": "" }), []));
+		const { _statBackend: backend } =
+			/** @type {{ _statBackend: { _data: StatCache } }} */ (
+				/** @type {unknown} */ (fileSystem)
+			);
+		fileSystem.stat("/p/virtual.js", () => {
+			assert.strictEqual(fileSystem.statSync("/p/virtual.js"), "virtual");
+			done();
+		});
+		// webpack-virtual-modules writes to the cache like this
+		backend._data.set("/p/virtual.js", { result: "virtual", level: new Set() });
 	});
 });
