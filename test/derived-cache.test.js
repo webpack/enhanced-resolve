@@ -34,7 +34,9 @@ const createFileSystem = (volume, duration = 60000) => {
 	const calls = [];
 	/** @type {EXPECTED_ANY} */
 	const raw = {};
-	for (const name of ["stat", "lstat", "readlink", "readFile", "readdir"]) {
+	// No `lstat`: the one of memfs 3 (the legacy Node.js jobs) doesn't follow a
+	// link in a parent directory
+	for (const name of ["stat", "readlink", "readFile", "readdir"]) {
 		for (const method of [name, `${name}Sync`]) {
 			raw[method] = (/** @type {EXPECTED_ANY[]} */ ...args) => {
 				calls.push(`${name} ${args[0]}`);
@@ -181,14 +183,15 @@ for (const useSyncFileSystemCalls of [false, true]) {
 			await resolve(FROM, "./one");
 			const name = useSyncFileSystemCalls ? "readlinkSync" : "readlink";
 			const original = fileSystem[name];
-			let called = 0;
+			/** @type {string[]} */
+			const called = [];
 			fileSystem[name] = (/** @type {EXPECTED_ANY[]} */ ...args) => {
-				called++;
+				called.push(args[0]);
 				return original(...args);
 			};
 			await resolve(FROM, "./one");
 			await resolve(FROM, "./one");
-			assert.ok(called > 0);
+			assert.ok(called.includes("/app/src"));
 		});
 
 		it("should keep the description file a plugin set on the request", async () => {
