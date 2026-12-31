@@ -16,11 +16,27 @@ const { afterEach, beforeEach, describe, it } = require("./_runner");
 const EXTENSIONS = [".ts", ".tsx", ".mjs", ".js"];
 const COUNT = 20;
 
+/**
+ * `fs.rmSync` needs Node.js 14.14, older runtimes run this suite too.
+ * @param {string} dir directory to remove with its content
+ * @returns {void}
+ */
+const removeDirectory = (dir) => {
+	for (const name of fs.readdirSync(dir)) {
+		const file = path.join(dir, name);
+		if (fs.lstatSync(file).isDirectory()) removeDirectory(file);
+		else fs.unlinkSync(file);
+	}
+	fs.rmdirSync(dir);
+};
+
 describe("missing files answered from directory listings", () => {
 	/** @type {string} */
 	let root;
 	/** @type {string[]} */
 	let calls;
+	/** @type {Set<Callback>} */
+	const pending = new Set();
 
 	/**
 	 * @param {string} name file name
@@ -28,14 +44,27 @@ describe("missing files answered from directory listings", () => {
 	 */
 	const write = (name) => fs.writeFileSync(path.join(root, name), "");
 
+	/**
+	 * @returns {Promise<void>} once no call is in progress
+	 */
+	const settle = async () => {
+		do {
+			await new Promise((fulfill) => {
+				setTimeout(fulfill, 5);
+			});
+		} while (pending.size > 0);
+	};
+
 	beforeEach(() => {
 		root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "listing-"));
 		calls = [];
 		for (let i = 0; i < COUNT; i++) write(`f${i}.js`);
 	});
 
-	afterEach(() => {
-		fs.rmSync(root, { recursive: true });
+	afterEach(async () => {
+		// a late call must not reach the next test
+		await settle();
+		removeDirectory(root);
 	});
 
 	/**
@@ -60,6 +89,7 @@ describe("missing files answered from directory listings", () => {
 				calls.push(`${name} ${path.relative(root, file) || "."}`);
 				if (overrides[name]) return overrides[name](file, args[0]);
 				const callback = args.pop();
+				pending.add(callback);
 				methods[name](
 					file,
 					...args,
@@ -69,6 +99,7 @@ describe("missing files answered from directory listings", () => {
 							result.ctimeMs -= age;
 						}
 						callback(err, result);
+						pending.delete(callback);
 					},
 				);
 			};
@@ -118,10 +149,8 @@ describe("missing files answered from directory listings", () => {
 		for (let i = 0; i < 120; i++) {
 			await lstat(fileSystem, path.join(root, `warm${i}`));
 		}
-		// a listing in progress isn't waited for
-		await new Promise((fulfill) => {
-			setTimeout(fulfill, 20);
-		});
+		// lookups don't wait for a listing in progress
+		await settle();
 	};
 
 	/**
