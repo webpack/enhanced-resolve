@@ -33,12 +33,6 @@ The V8 flags in `package.json` (`--no-opt --predictable --hash-seed=1` etc.)
 are required by CodSpeed's instrumentation mode for deterministic results —
 do not drop them.
 
-CI measures a single iteration per task, and `--predictable` compiles on the
-main thread. `--no-opt` only turns off TurboFan, so `--no-maglev` and
-`--no-sparkplug` turn off the other two compilers: otherwise a function that
-gets hot in that iteration adds its compile time and memory to the result, and
-an unrelated change can move it into or out of the measured iteration.
-
 ### Optional: running real instruction counts locally
 
 If you want to reproduce CI's exact instrument-count numbers on your own
