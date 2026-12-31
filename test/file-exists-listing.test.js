@@ -211,7 +211,19 @@ describe("missing files answered from directory listings", () => {
 		}
 	});
 
-	listedIt("should stop listing when `statSync` is slow", async () => {
+	/**
+	 * @param {CachedInputFileSystem} fileSystem file system with a listing
+	 * @returns {Promise<void>} once it no longer uses `statSync`
+	 */
+	const slowDown = async (fileSystem) => {
+		elapsed = 1e6;
+		for (let i = 0; i < 5; i++) {
+			await lstat(fileSystem, path.join(root, `slow${i}`));
+		}
+		calls.length = 0;
+	};
+
+	listedIt("should not block when `statSync` is slow", async () => {
 		const fileSystem = createFileSystem();
 		await warm(fileSystem);
 		calls.length = 0;
@@ -221,13 +233,45 @@ describe("missing files answered from directory listings", () => {
 			await lstat(fileSystem, path.join(root, `fast${i}`));
 		}
 		assert.strictEqual(callsOf("statSync").length, 120);
-		calls.length = 0;
-		elapsed = 1e6;
-		for (let i = 0; i < 20; i++) {
-			await lstat(fileSystem, path.join(root, `slow${i}`));
-		}
-		assert.ok(callsOf("statSync").length <= 5);
-		assert.ok(callsOf("lstat").length >= 15);
+		await slowDown(fileSystem);
+		const answers = await Promise.all(
+			["a", "b", "c"].map((name) => lstat(fileSystem, path.join(root, name))),
+		);
+		assert.deepStrictEqual(
+			answers.map((answer) => answer.code),
+			["ENOENT", "ENOENT", "ENOENT"],
+		);
+		assert.deepStrictEqual(calls, ["stat ."]);
+	});
+
+	listedIt("should find new files when `statSync` is slow", async () => {
+		const fileSystem = createFileSystem();
+		await warm(fileSystem);
+		await slowDown(fileSystem);
+		write("new1.js");
+		// the second comparison starts before the first one ends
+		const first = lstat(fileSystem, path.join(root, "new1.js"));
+		await new Promise((fulfill) => {
+			process.nextTick(fulfill);
+		});
+		const second = lstat(fileSystem, path.join(root, "none.js"));
+		assert.ok((await first).isFile());
+		assert.strictEqual((await second).code, "ENOENT");
+		assert.deepStrictEqual(callsOf("lstat").sort(), ["new1.js", "none.js"]);
+		write("new2.js");
+		assert.ok((await lstat(fileSystem, path.join(root, "new2.js"))).isFile());
+	});
+
+	listedIt("should notice a removed directory when it is slow", async () => {
+		const fileSystem = createFileSystem();
+		await warm(fileSystem);
+		await slowDown(fileSystem);
+		removeDirectory(root);
+		const missing = await lstat(fileSystem, path.join(root, "none.js"));
+		assert.strictEqual(missing.code, "ENOENT");
+		assert.deepStrictEqual(callsOf("lstat"), ["none.js"]);
+		// for the cleanup
+		fs.mkdirSync(root);
 	});
 
 	listedIt("should answer the others when a callback throws", async () => {
@@ -418,12 +462,53 @@ describe("missing files answered from directory listings", () => {
 		const file = path.join(root, "none.js");
 		const fileSystem = createFileSystem();
 		await warm(fileSystem);
-		const actual = await lstat(fileSystem, file);
-		const expected = await new Promise((fulfill) => {
-			fs.lstat(file, fulfill);
+		for (const name of ["lstat", "stat"]) {
+			const ask = (/** @type {EXPECTED_ANY} */ from) =>
+				new Promise((fulfill) => {
+					from[name](file, fulfill);
+				});
+			const actual = await ask(fileSystem);
+			const expected = await ask(fs);
+			assert.strictEqual(actual.message, expected.message);
+			assert.deepStrictEqual({ ...actual }, { ...expected });
+		}
+	});
+
+	/**
+	 * @param {CachedInputFileSystem} fileSystem file system
+	 * @param {string} file file
+	 * @returns {Promise<EXPECTED_ANY>} the error or the stats
+	 */
+	const stat = (fileSystem, file) =>
+		new Promise((fulfill) => {
+			fileSystem.stat(file, (err, stats) => fulfill(err || stats));
 		});
-		assert.strictEqual(actual.message, expected.message);
-		assert.deepStrictEqual({ ...actual }, { ...expected });
+
+	listedIt("should answer `stat` of missing files too", async () => {
+		const fileSystem = createFileSystem();
+		await warm(fileSystem);
+		calls.length = 0;
+		assert.strictEqual(
+			(await stat(fileSystem, path.join(root, "none.js"))).code,
+			"ENOENT",
+		);
+		assert.deepStrictEqual(calls, ["statSync ."]);
+		assert.ok((await stat(fileSystem, path.join(root, "f1.js"))).isFile());
+		assert.deepStrictEqual(callsOf("stat"), ["f1.js"]);
+		write("none2.js");
+		assert.ok((await stat(fileSystem, path.join(root, "none2.js"))).isFile());
+	});
+
+	listedIt("should list a directory for `stat` alone", async () => {
+		const fileSystem = createFileSystem();
+		for (let i = 0; i < 120; i++) {
+			await stat(fileSystem, path.join(root, `none${i}`));
+		}
+		await settle();
+		assert.deepStrictEqual(callsOf("readdir"), ["."]);
+		calls.length = 0;
+		await stat(fileSystem, path.join(root, "other"));
+		assert.deepStrictEqual(calls, ["statSync ."]);
 	});
 
 	it("should ask for paths that don't name an entry", async () => {
