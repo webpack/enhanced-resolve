@@ -21,7 +21,6 @@ export type CachedFunction =
 	| SyncFileSystem["readlinkSync"]
 	| FileSystem["readJson"]
 	| SyncFileSystem["readJsonSync"];
-export type SyncName = "readlinkSync" | "readJsonSync";
 /**
  * @template T
  * @param {CachedFunction} fn file system function
@@ -32,23 +31,21 @@ export function getDerivedCache<T>(
 ): DerivedCache<T> | undefined;
 /**
  * @param {CachedFunction} fn function that reads through the cache
- * @param {DerivedCache<unknown>} derivedCache its derived cache
+ * @param {DerivedCache<unknown> | undefined} derivedCache its derived cache
  * @returns {void}
  */
 export function setDerivedCache(
 	fn: CachedFunction,
-	derivedCache: DerivedCache<unknown>,
+	derivedCache: DerivedCache<unknown> | undefined,
 ): void;
 /**
- * @param {CachedFunction} fn function that only calls a sync one
- * @param {SyncFileSystem} fileSystem file system of the sync one
- * @param {SyncName} name name of the sync one
+ * @param {FileSystem["readlink"]} readlink function that calls the current `readlinkSync` of `fileSystem`
+ * @param {SyncFileSystem} fileSystem file system
  * @returns {void}
  */
 export function setSyncCall(
-	fn: CachedFunction,
+	readlink: FileSystem["readlink"],
 	fileSystem: SyncFileSystem,
-	name: SyncName,
 ): void;
 import type { FileSystem } from "../Resolver.js";
 import type { SyncFileSystem } from "../Resolver.js";

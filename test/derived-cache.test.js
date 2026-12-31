@@ -3,6 +3,8 @@
 const assert = require("assert");
 const { Volume } = require("memfs");
 const { CachedInputFileSystem, ResolverFactory } = require("../lib");
+const SyncAsyncFileSystemDecorator = require("../lib/SyncAsyncFileSystemDecorator");
+const { getDerivedCache } = require("../lib/util/derivedCache");
 const { describe, it } = require("./_runner");
 
 // eslint-disable-next-line jsdoc/reject-any-type
@@ -194,6 +196,29 @@ for (const useSyncFileSystemCalls of [false, true]) {
 			assert.ok(called.includes("/app/src"));
 		});
 
+		it("should not share walks with a description file name in a subdirectory", async () => {
+			const volume = createVolume();
+			volume.writeFileSync("/app/src/package.json", "{}");
+			const nested = { descriptionFiles: ["src/package.json"] };
+			for (const nestedFirst of [true, false]) {
+				const { fileSystem } = createFileSystem(volume);
+				const results = [
+					["/app/other/z", nested, "/app"],
+					[FROM, undefined, "/app/src"],
+				];
+				volume.mkdirSync("/app/other/z", { recursive: true });
+				volume.writeFileSync("/app/other/z/one.js", "");
+				if (!nestedFirst) results.reverse();
+				for (const [from, options, root] of results) {
+					const resolve = createResolve(fileSystem, options);
+					assert.strictEqual(
+						(await resolve(/** @type {string} */ (from), "./one")).root,
+						root,
+					);
+				}
+			}
+		});
+
 		it("should keep the description file a plugin set on the request", async () => {
 			const volume = createVolume();
 			volume.writeFileSync("/app/src/package.json", "{}");
@@ -236,3 +261,15 @@ for (const useSyncFileSystemCalls of [false, true]) {
 		});
 	});
 }
+
+describe("derived cache of a sync file system", () => {
+	it("should belong to the readJsonSync the decorator calls", () => {
+		const { fileSystem } = createFileSystem(createVolume());
+		const { fileSystem: other } = createFileSystem(createVolume());
+		const decorated = new SyncAsyncFileSystemDecorator(fileSystem);
+		const derivedCache = getDerivedCache(decorated.readJson);
+		assert.ok(derivedCache);
+		fileSystem.readJsonSync = other.readJsonSync;
+		assert.strictEqual(getDerivedCache(decorated.readJson), derivedCache);
+	});
+});
