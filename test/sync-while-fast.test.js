@@ -15,6 +15,9 @@ const { afterEach, beforeEach, describe, it } = require("./_runner");
 /** @typedef {"lstat" | "stat" | "readFile"} Name */
 /** @typedef {{ err?: EXPECTED_ANY, result?: EXPECTED_ANY, thrown?: EXPECTED_ANY }} Answer */
 
+// Bun has other methods, which stay async
+const staysAsync =
+	process.platform === "win32" || process.versions.bun !== undefined;
 const isWindows = process.platform === "win32";
 /** @type {Name[]} */
 const NAMES = ["lstat", "stat", "readFile"];
@@ -184,7 +187,7 @@ describe("sync file system methods while they are fast", () => {
 			assert.strictEqual(asked.length, 2);
 		});
 
-		if (isWindows) return;
+		if (staysAsync) return;
 
 		it(`never answers ${name} before the call returned`, async () => {
 			const file = write("file", "content");
@@ -235,7 +238,7 @@ describe("sync file system methods while they are fast", () => {
 	for (const name of NAMES) testMethod(name);
 
 	it("answers the newest call first", async () => {
-		if (isWindows) return;
+		if (staysAsync) return;
 		const file = write("file", "content");
 		const { method } = create("lstat");
 		/** @type {number[]} */
@@ -249,7 +252,7 @@ describe("sync file system methods while they are fast", () => {
 	});
 
 	it("does not wait for a pipe with the sync readFile", async () => {
-		if (isWindows) return;
+		if (staysAsync) return;
 		const pipe = path.join(root, "pipe");
 		execFileSync("mkfifo", [pipe]);
 		files.push(pipe);
@@ -274,8 +277,42 @@ describe("sync file system methods while they are fast", () => {
 		}
 	});
 
+	it("respects methods replaced before it was loaded", () => {
+		const file = write("file", "disk");
+		const script = `
+			const fs = require("fs");
+			const native = require(process.argv[1]);
+			const name = process.argv[2];
+			const original = native[name];
+			native[name] = function (path, ...args) {
+				const callback = args.pop();
+				return original.call(this, path, (err) => callback(err, "patched"));
+			};
+			const { CachedInputFileSystem } = require(process.argv[3]);
+			for (const used of [fs, require("graceful-fs")]) {
+				new CachedInputFileSystem(used, 4000)[name](process.argv[4], (err, result) => {
+					console.log(result === "patched");
+				});
+			}`;
+		for (const name of NAMES) {
+			for (const native of ["fs", "graceful-fs"]) {
+				const output = execFileSync(
+					process.execPath,
+					["-e", script, native, name, path.resolve(__dirname, ".."), file],
+					{ cwd: path.resolve(__dirname, ".."), encoding: "utf8" },
+				);
+				assert.deepStrictEqual(
+					output.trim().split("\n").sort(),
+					// `fs` itself is still the original one in the second case
+					[native === "fs" ? "true" : "false", "true"],
+					`${native} ${name}`,
+				);
+			}
+		}
+	});
+
 	it("is used by a cached file system of both native modules", async () => {
-		if (isWindows) return;
+		if (staysAsync) return;
 		const file = write("file", "content");
 		for (const native of [fs, gracefulFs]) {
 			const fileSystem = new CachedInputFileSystem(
