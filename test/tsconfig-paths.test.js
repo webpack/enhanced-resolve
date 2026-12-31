@@ -2898,6 +2898,36 @@ describe("TsconfigPathsPlugin", () => {
 				);
 			});
 
+			it("should keep the main config first beside a symlinked reference", () => {
+				const root = writeFiles({
+					"external/app/tsconfig.json": {
+						compilerOptions: { paths: { alias: ["./ref"] } },
+						include: ["../../project/src"],
+					},
+					"external/app/ref.ts": "",
+					"project/tsconfig.json": {
+						include: ["src"],
+						compilerOptions: { paths: { alias: ["./main"] } },
+						references: [{ path: "./app" }],
+					},
+					"project/main.ts": "",
+					"project/src/a.ts": "",
+				});
+				fs.symlinkSync(
+					path.join(root, "external/app"),
+					path.join(root, "project/app"),
+					"junction",
+				);
+				assert.strictEqual(
+					createResolve(
+						root,
+						{},
+						"project/tsconfig.json",
+					)("project/src", "alias"),
+					"project/main.ts",
+				);
+			});
+
 			it("should keep the fallback of a `baseUrl` through symlinks", () => {
 				const root = writeFiles({
 					"real/tsconfig.json": {
