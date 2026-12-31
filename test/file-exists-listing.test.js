@@ -232,7 +232,7 @@ describe("missing files answered from directory listings", () => {
 	});
 
 	/** @type {{ [when: string]: Overrides[""] }} */
-	const unlistable = {
+	const unreadable = {
 		"it can't be listed": (file, callback) => callback(new Error("EACCES")),
 		"listing it throws": () => {
 			throw new Error("not implemented");
@@ -242,8 +242,8 @@ describe("missing files answered from directory listings", () => {
 	};
 
 	it("should ask for each file when a directory can't be listed", async () => {
-		for (const when of Object.keys(unlistable)) {
-			const fileSystem = createFileSystem({ readdir: unlistable[when] });
+		for (const when of Object.keys(unreadable)) {
+			const fileSystem = createFileSystem({ readdir: unreadable[when] });
 			await warm(fileSystem);
 			calls.length = 0;
 			assert.strictEqual(await resolve(fileSystem, "./f9"), "f9.js", when);
