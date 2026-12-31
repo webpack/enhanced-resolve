@@ -167,17 +167,54 @@ for (const useSyncFileSystemCalls of [false, true]) {
 			);
 		});
 
-		it("should not keep what was read before a purge", async () => {
+		/**
+		 * @param {EXPECTED_ANY} volume volume
+		 * @param {string} name method name
+		 * @param {string} path path
+		 * @param {() => void} fn called once, before the path is read
+		 */
+		const beforeRead = (volume, name, path, fn) => {
+			const method = useSyncFileSystemCalls ? `${name}Sync` : name;
+			const original = volume[method];
+			volume[method] = (/** @type {EXPECTED_ANY[]} */ ...args) => {
+				if (args[0] === path) {
+					volume[method] = original;
+					fn();
+				}
+				return original.apply(volume, args);
+			};
+		};
+
+		it("should not keep a walk that started before a purge", async () => {
 			const volume = createVolume();
 			const { fileSystem } = createFileSystem(volume);
 			const resolve = createResolve(fileSystem);
-			const pending = resolve(FROM, "./one");
-			volume.writeFileSync("/app/src/package.json", "{}");
-			fileSystem.purge();
-			await pending;
-			fileSystem.purge("/app/src/package.json");
+			beforeRead(volume, "readFile", "/app/package.json", () => {
+				volume.writeFileSync("/app/src/package.json", "{}");
+				fileSystem.purge();
+			});
+			await resolve(FROM, "./one");
 			assert.strictEqual((await resolve(FROM, "./two")).root, "/app/src");
 		});
+
+		// The async reads of one path are all pending at the time of the purge
+		if (useSyncFileSystemCalls) {
+			it("should not keep links that were read before a purge", async () => {
+				const volume = createVolume();
+				const { fileSystem } = createFileSystem(volume);
+				const resolve = createResolve(fileSystem);
+				beforeRead(volume, "readlink", "/app", () => {
+					volume.renameSync("/app/src/a", "/app/src/old");
+					volume.symlinkSync("/other/a", "/app/src/a");
+					fileSystem.purge();
+				});
+				await resolve(FROM, "./one");
+				assert.strictEqual(
+					(await resolve(FROM, "./two")).path,
+					"/other/a/b/two.js",
+				);
+			});
+		}
 
 		it("should call a readlink that replaced the cached one", async () => {
 			const { fileSystem } = createFileSystem(createVolume());
