@@ -273,6 +273,7 @@ declare namespace Resolver {
 		JsonValue,
 		JsonObject,
 		TsconfigPathsMap,
+		TsconfigProject,
 		TsconfigProjects,
 		TsconfigPathsData,
 		BaseResolveRequest,
@@ -534,13 +535,20 @@ import type { ResolveOptions } from "./ResolverFactory.js";
  * @property {{ [baseUrl: string]: TsconfigPathsData }} refs referenced tsconfig paths data mapped by baseUrl
  * @property {{ [context: string]: TsconfigPathsData }} allContexts all contexts (main + refs) for quick lookup
  * @property {string[]} contextList precomputed `Object.keys(allContexts)` — read-only; used on the `_selectPathsDataForContext` hot path
- * @property {TsconfigProjects[] | undefined} projects referenced config files by directory, innermost first, `undefined` without any
+ * @property {TsconfigProjects | undefined} projects configs chosen by the files they include, `undefined` without any
  * @property {Set<string>} fileDependencies file dependencies
  */
 /**
+ * @typedef {object} TsconfigProject
+ * @property {import("./util/tsconfigFiles").TsconfigFiles} files the files it includes
+ * @property {TsconfigPathsData | undefined} data its paths data, `undefined` to use what applies to the directory anyway
+ */
+/**
  * @typedef {object} TsconfigProjects
- * @property {string} context directory of the config files (absolute path)
- * @property {{ files: import("./util/tsconfigFiles").TsconfigFiles, data: TsconfigPathsData | null }[]} projects the directories each config includes with the paths data to use there
+ * @property {{ context: string, projects: TsconfigProject[] }[]} byDirectory configs by their directory (absolute path), innermost first
+ * @property {TsconfigProject[]} outside configs that include something outside of their directory
+ * @property {[string, string][]} links symlinked directories with their real paths
+ * @property {boolean} perFile whether files of one directory can use different configs
  */
 /**
  * @typedef {object} TsconfigPathsData
@@ -1486,26 +1494,44 @@ type TsconfigPathsMap = {
 	 */
 	contextList: string[];
 	/**
-	 * referenced config files by directory, innermost first, `undefined` without any
+	 * configs chosen by the files they include, `undefined` without any
 	 */
-	projects: TsconfigProjects[] | undefined;
+	projects: TsconfigProjects | undefined;
 	/**
 	 * file dependencies
 	 */
 	fileDependencies: Set<string>;
 };
+type TsconfigProject = {
+	/**
+	 * the files it includes
+	 */
+	files: import("./util/tsconfigFiles").TsconfigFiles;
+	/**
+	 * its paths data, `undefined` to use what applies to the directory anyway
+	 */
+	data: TsconfigPathsData | undefined;
+};
 type TsconfigProjects = {
 	/**
-	 * directory of the config files (absolute path)
+	 * configs by their directory (absolute path), innermost first
 	 */
-	context: string;
-	/**
-	 * the directories each config includes with the paths data to use there
-	 */
-	projects: {
-		files: import("./util/tsconfigFiles").TsconfigFiles;
-		data: TsconfigPathsData | null;
+	byDirectory: {
+		context: string;
+		projects: TsconfigProject[];
 	}[];
+	/**
+	 * configs that include something outside of their directory
+	 */
+	outside: TsconfigProject[];
+	/**
+	 * symlinked directories with their real paths
+	 */
+	links: [string, string][];
+	/**
+	 * whether files of one directory can use different configs
+	 */
+	perFile: boolean;
 };
 type TsconfigPathsData = {
 	/**

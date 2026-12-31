@@ -2,4 +2,4 @@
 "enhanced-resolve": patch
 ---
 
-Try the `*` path and `baseUrl` of a tsconfig reference that names a config file before the `paths` of the main config.
+Apply tsconfig references to everything they include: files outside of the config's directory, a `baseUrl` without `paths`, and single files with `cacheWithContext: true`.
