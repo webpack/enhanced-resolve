@@ -43,7 +43,7 @@
     "test:browser": "node --experimental-vm-modules test/smoke/browser-run.cjs",
     "version": "changeset version",
     "release": "changeset publish",
-    "benchmark": "node --max-old-space-size=4096 --hash-seed=1 --random-seed=1 --no-opt --predictable --predictable-gc-schedule --interpreted-frames-native-stack --allow-natives-syntax --expose-gc --no-concurrent-sweeping ./benchmark/run.mjs"
+    "benchmark": "node --max-old-space-size=4096 --hash-seed=1 --random-seed=1 --no-opt --no-maglev --no-sparkplug --predictable --predictable-gc-schedule --interpreted-frames-native-stack --allow-natives-syntax --expose-gc --no-concurrent-sweeping ./benchmark/run.mjs"
   },
   "lint-staged": {
     "*.{js,cjs,mjs}": [
