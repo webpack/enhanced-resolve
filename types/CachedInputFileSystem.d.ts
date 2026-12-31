@@ -125,6 +125,8 @@ declare class CacheBackend {
 			level: Set<string>;
 		}
 	>;
+	/** @type {(() => void) | undefined} */
+	_release: (() => void) | undefined;
 	/** @type {Set<string>[]} */
 	_levels: Set<string>[];
 	_currentLevel: number;
