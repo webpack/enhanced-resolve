@@ -125,6 +125,8 @@ declare class CacheBackend {
 			level: Set<string>;
 		}
 	>;
+	/** @type {CacheBackend | undefined} */
+	_fallback: CacheBackend | undefined;
 	/** @type {Set<string>[]} */
 	_levels: Set<string>[];
 	_currentLevel: number;
@@ -191,6 +193,11 @@ declare class CacheBackend {
 			  )
 			| undefined,
 	): void;
+	/**
+	 * @param {string} path path this backend failed for
+	 * @returns {EXPECTED_ANY} what the fallback backend has cached for it, if anything
+	 */
+	_getFallback(path: string): EXPECTED_ANY;
 	/**
 	 * @param {string} path path
 	 * @param {Error | null} err error

@@ -4,8 +4,10 @@ const assert = require("assert");
 
 const path = require("path");
 const url = require("url");
-const { CachedInputFileSystem } = require("../");
+const { CachedInputFileSystem, ResolverFactory } = require("../");
 const { afterEach, beforeEach, describe, it } = require("./_runner");
+
+/** @import { Stats } from "fs" */
 
 describe("cachedInputFileSystem OperationMergerBackend ('stat' and 'statSync')", () => {
 	let fs;
@@ -1290,5 +1292,85 @@ describe("cachedInputFileSystem readJson on top of readFile", () => {
 			assert.strictEqual(data, undefined);
 			done();
 		});
+	});
+});
+
+/**
+ * @typedef {object} StatBackend the parts of the stat backend webpack-virtual-modules uses
+ * @property {number} _currentLevel index of the current level
+ * @property {Set<string>[]} _levels levels
+ * @property {Map<string, { result: Stats, level: Set<string> }>} _data cached entries
+ */
+
+describe("virtual files in the stat cache", () => {
+	/**
+	 * Adds a file the way webpack-virtual-modules does.
+	 * @param {import("../").CachedInputFileSystem} fs cached file system
+	 * @param {string} file path of the virtual file
+	 * @param {Stats} stats its stats
+	 * @returns {void}
+	 */
+	const addVirtualFile = (fs, file, stats) => {
+		const { _statBackend: backend } =
+			/** @type {{ _statBackend: StatBackend }} */ (
+				/** @type {unknown} */ (fs)
+			);
+		const level = backend._levels[backend._currentLevel];
+		backend._data.set(file, { result: stats, level });
+	};
+
+	const { Volume } = require("memfs");
+
+	/**
+	 * @returns {{ fs: import("../").CachedInputFileSystem, stats: Stats, resolver: import("../").Resolver }} setup
+	 */
+	const setup = () => {
+		const volume = Volume.fromJSON({ "/p/real.js": "" });
+		const fs = new CachedInputFileSystem(
+			// @ts-expect-error for tests
+			volume,
+			4000,
+		);
+		const stats = /** @type {Stats} */ (
+			/** @type {unknown} */ (volume.statSync("/p/real.js"))
+		);
+		const resolver = ResolverFactory.createResolver({
+			fileSystem: fs,
+			extensions: [".js"],
+		});
+		return { fs, stats, resolver };
+	};
+
+	it("should resolve a file only the stat cache has", (t, done) => {
+		const { fs, stats, resolver } = setup();
+		addVirtualFile(fs, "/p/virtual.js", stats);
+		resolver.resolve({}, "/p", "./virtual", {}, (err, result) => {
+			if (err) return done(err);
+			assert.strictEqual(result, "/p/virtual.js");
+			done();
+		});
+	});
+
+	it("should resolve one added after lstat cached it as missing", (t, done) => {
+		const { fs, stats, resolver } = setup();
+		resolver.resolve({}, "/p", "./virtual", {}, (err) => {
+			assert.ok(err);
+			addVirtualFile(fs, "/p/virtual.js", stats);
+			resolver.resolve({}, "/p", "./virtual", {}, (err, result) => {
+				if (err) return done(err);
+				assert.strictEqual(result, "/p/virtual.js");
+				done();
+			});
+		});
+	});
+
+	it("should answer lstatSync from the stat cache, cached or not", () => {
+		const { fs, stats } = setup();
+		const { lstatSync } =
+			/** @type {{ lstatSync: NonNullable<typeof fs.lstatSync> }} */ (fs);
+		addVirtualFile(fs, "/p/virtual.js", stats);
+		assert.strictEqual(lstatSync("/p/virtual.js"), stats);
+		assert.strictEqual(lstatSync("/p/virtual.js"), stats);
+		assert.throws(() => lstatSync("/p/missing.js"), { code: "ENOENT" });
 	});
 });
