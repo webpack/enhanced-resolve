@@ -51,6 +51,15 @@ const cached = (wrapper) =>
 	);
 
 /**
+ * @param {import("../").CachedInputFileSystem} fileSystem cached file system
+ * @returns {NonNullable<import("../").CachedInputFileSystem["lstatListed"]>} its `lstatListed`
+ */
+const listed = (fileSystem) =>
+	/** @type {NonNullable<typeof fileSystem.lstatListed>} */ (
+		fileSystem.lstatListed
+	);
+
+/**
  * @param {string[]} calls recorded calls
  * @param {string} name method name
  * @returns {string[]} calls of that method
@@ -243,6 +252,90 @@ describe("FileExistsPlugin with directory listings", () => {
 				assert.strictEqual(result, "/p/f.js");
 				done();
 			});
+		});
+	});
+
+	it("should find a file created in the root after an exact purge", (t, done) => {
+		const volume = Volume.fromJSON({ "/f.js": "" });
+		const fileSystem = cached(record(volume, []));
+		const resolver = resolve.ResolverFactory.createResolver({
+			fileSystem,
+			extensions: [".ts", ".js"],
+		});
+		resolver.resolve({}, "/", "./f", {}, (err, result) => {
+			if (err) return done(err);
+			assert.strictEqual(result, "/f.js");
+			volume.writeFileSync("/f.ts", "");
+			fileSystem.purge("/f.ts", { exact: true });
+			resolver.resolve({}, "/", "./f", {}, (err, result) => {
+				if (err) return done(err);
+				assert.strictEqual(result, "/f.ts");
+				done();
+			});
+		});
+	});
+
+	it("should find a file created after a purge with readdirPrefix", (t, done) => {
+		const volume = Volume.fromJSON({ "/p/f.js": "" });
+		const fileSystem = cached(record(volume, []));
+		const resolver = resolve.ResolverFactory.createResolver({
+			fileSystem,
+			extensions: [".ts", ".js"],
+		});
+		resolver.resolve({}, "/p", "./f", {}, (err, result) => {
+			if (err) return done(err);
+			assert.strictEqual(result, "/p/f.js");
+			volume.writeFileSync("/p/f.ts", "");
+			fileSystem.purge(new Set(["/p/f.ts"]), {
+				exact: true,
+				readdirPrefix: true,
+			});
+			resolver.resolve({}, "/p", "./f", {}, (err, result) => {
+				if (err) return done(err);
+				assert.strictEqual(result, "/p/f.ts");
+				done();
+			});
+		});
+	});
+
+	it("should ask lstat for a name with another small sigma", (t, done) => {
+		const calls = [];
+		const fileSystem = cached(
+			record(Volume.fromJSON({ "/p/\u03C2.js": "" }), calls),
+		);
+		listed(fileSystem)("/p/\u03A3.js", () => {
+			assert.ok(calls.includes("lstat /p/\u03A3.js"));
+			done();
+		});
+	});
+
+	it("should ask lstat for a path with a backslash", (t, done) => {
+		const calls = [];
+		const fileSystem = cached(
+			record(Volume.fromJSON({ "/p/f.js": "" }), calls),
+		);
+		listed(fileSystem)("C:\\p\\f.js", (err) => {
+			assert.ok(err);
+			assert.deepStrictEqual(calls, ["lstat C:\\p\\f.js"]);
+			done();
+		});
+	});
+
+	it("should not list directories when nothing is cached", (t, done) => {
+		const calls = [];
+		const resolver = resolve.ResolverFactory.createResolver({
+			fileSystem: new resolve.CachedInputFileSystem(
+				// @ts-expect-error for tests
+				record(Volume.fromJSON({ "/p/f.js": "" }), calls),
+				0,
+			),
+			extensions: [".ts", ".js"],
+		});
+		resolver.resolve({}, "/p", "./f", {}, (err, result) => {
+			if (err) return done(err);
+			assert.strictEqual(result, "/p/f.js");
+			assert.deepStrictEqual(callsOf(calls, "readdir"), []);
+			done();
 		});
 	});
 

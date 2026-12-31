@@ -16,11 +16,4 @@ declare class FileExistsPlugin {
 	 */
 	apply(resolver: Resolver): void;
 }
-declare namespace FileExistsPlugin {
-	export { Listing };
-}
 import type Resolver from "./Resolver.js";
-type Listing = {
-	exact: Set<string>;
-	folded: Set<string> | undefined;
-};
