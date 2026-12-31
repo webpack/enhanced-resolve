@@ -219,6 +219,63 @@ for (const useSyncFileSystemCalls of [false, true]) {
 			}
 		});
 
+		it("should not share walks from a directory that is not normalized", async () => {
+			const volume = createVolume();
+			volume.writeFileSync("/app/.package.json", "{}");
+			for (const [from, options] of [
+				["/app/src/../src/a", undefined],
+				["/app/src/a/b/../..", undefined],
+				["/app//src/a", undefined],
+				["/app/src/.", { descriptionFiles: [".package.json"] }],
+			]) {
+				const { fileSystem } = createFileSystem(volume);
+				const resolve = createResolve(fileSystem, options);
+				await resolve(/** @type {string} */ (from), "/app/src/a/three");
+				for (const file of ["/app/src/a/three", "/app/src/a/b/one"]) {
+					const fresh = createResolve(
+						createFileSystem(volume).fileSystem,
+						options,
+					);
+					assert.deepStrictEqual(
+						await resolve("/app/src", file),
+						await fresh("/app/src", file),
+					);
+				}
+			}
+		});
+
+		it("should read ancestors again when they are dropped while the file is read", async () => {
+			const volume = createVolume();
+			const { fileSystem } = createFileSystem(volume, 100);
+			const resolve = createResolve(fileSystem);
+			const { now } = Date;
+			let time = now();
+			Date.now = () => time;
+			try {
+				await resolve(FROM, "./one");
+				await resolve(FROM, "./one");
+				volume.renameSync("/app/src/a", "/app/src/old");
+				volume.symlinkSync("/other/a", "/app/src/a");
+				const name = useSyncFileSystemCalls ? "readlinkSync" : "readlink";
+				const original = /** @type {EXPECTED_ANY} */ (volume)[name];
+				/** @type {EXPECTED_ANY} */
+				(volume)[name] = (/** @type {EXPECTED_ANY[]} */ ...args) => {
+					if (args[0] === `${FROM}/two.js`) {
+						// Only the sync mode checks the time on each call
+						if (useSyncFileSystemCalls) time += 200;
+						else fileSystem.purge();
+					}
+					return original.apply(volume, args);
+				};
+				assert.strictEqual(
+					(await resolve(FROM, "./two")).path,
+					"/other/a/b/two.js",
+				);
+			} finally {
+				Date.now = now;
+			}
+		});
+
 		it("should keep the description file a plugin set on the request", async () => {
 			const volume = createVolume();
 			volume.writeFileSync("/app/src/package.json", "{}");
