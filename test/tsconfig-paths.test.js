@@ -2611,7 +2611,7 @@ describe("TsconfigPathsPlugin", () => {
 			 * @param {string} root directory of the main tsconfig.json
 			 * @param {EXPECTED_ANY=} options resolver options
 			 * @param {string=} configFile main config
-			 * @returns {(from: string, request: string) => string | false} resolves a request from a directory in `root`, relative to it
+			 * @returns {(from: string, request: string, issuer?: string) => string | false} resolves a request from a directory in `root`, relative to it
 			 */
 			const createResolve = (
 				root,
@@ -2629,10 +2629,14 @@ describe("TsconfigPathsPlugin", () => {
 					useSyncFileSystemCalls: true,
 					...options,
 				});
-				return (from, request) => {
+				return (from, request, issuer) => {
+					const directory = path.join(root, from);
+					const context = issuer
+						? { issuer: path.join(directory, issuer) }
+						: {};
 					try {
 						const result = /** @type {string} */ (
-							resolver.resolveSync({}, path.join(root, from), request)
+							resolver.resolveSync(context, directory, request)
 						);
 						return path.relative(root, result).replace(/\\/g, "/");
 					} catch (_err) {
@@ -2743,6 +2747,483 @@ describe("TsconfigPathsPlugin", () => {
 				);
 				assert.strictEqual(resolve("src", "pkg"), "node_modules/pkg/index.ts");
 				assert.strictEqual(resolve("src", "@/a"), "src/a.ts");
+			});
+
+			it("should use the config of each file with `cacheWithContext`", () => {
+				const root = writeFiles({
+					...pkg,
+					"tsconfig.json": solution(
+						"./tsconfig.app.json",
+						"./tsconfig.test.json",
+						"./tsconfig.setup.json",
+					),
+					"tsconfig.app.json": {
+						...app,
+						exclude: ["src/**/*.test.ts", "src/setup.ts"],
+					},
+					"tsconfig.test.json": { ...mocks, include: ["src/**/*.test.ts"] },
+					"tsconfig.setup.json": {
+						compilerOptions: { paths: { pkg: ["./src/a.ts"] } },
+						files: ["src/setup.ts"],
+						exclude: ["src"],
+					},
+				});
+				const real = "node_modules/pkg/index.ts";
+				for (const options of [
+					{ cacheWithContext: true },
+					{ cacheWithContext: true, unsafeCache: true },
+				]) {
+					const resolve = createResolve(root, options);
+					for (let i = 0; i < 2; i++) {
+						assert.strictEqual(resolve("src", "pkg", "a.ts"), real);
+						assert.strictEqual(
+							resolve("src", "pkg", "a.test.ts"),
+							"test/mock.ts",
+						);
+						assert.strictEqual(resolve("src", "pkg", "setup.ts"), "src/a.ts");
+						assert.strictEqual(resolve("src", "@/a", "a.ts"), "src/a.ts");
+						assert.strictEqual(resolve("src", "@/a", "a.test.ts"), false);
+						// Without a file of the directory, only the directory counts
+						assert.strictEqual(resolve("src", "pkg"), real);
+						assert.strictEqual(resolve("src", "pkg", "../x/b.test.ts"), real);
+					}
+				}
+				// Caches that leave out the issuer would mix up the files
+				for (const options of [{}, { cacheWithContext: false }]) {
+					const resolve = createResolve(root, options);
+					assert.strictEqual(resolve("src", "pkg", "a.test.ts"), real);
+				}
+			});
+
+			it("should use the config of a file no pattern takes by its directory", () => {
+				const resolve = createResolve(
+					writeFiles({
+						...pkg,
+						"tsconfig.json": solution("./tsconfig.app.json"),
+						"tsconfig.app.json": app,
+					}),
+					{ cacheWithContext: true },
+				);
+				assert.strictEqual(resolve("src", "@/a", "a.vue"), "src/a.ts");
+			});
+
+			it("should apply configs outside of their directory", () => {
+				const resolve = createResolve(
+					writeFiles({
+						...pkg,
+						"tsconfig.json": solution(
+							"./config/tsconfig.app.json",
+							"./tools",
+							"./own",
+						),
+						"config/tsconfig.app.json": {
+							compilerOptions: { paths: { "@/*": ["../src/*"] } },
+							include: ["../src", "../own"],
+							exclude: ["../src/skip"],
+						},
+						"tools/tsconfig.json": {
+							compilerOptions: { paths: { pkg: ["../test/mock.ts"] } },
+							include: [".", "../test"],
+						},
+						"own/tsconfig.json": {
+							compilerOptions: { paths: { "@/*": ["../test/*"] } },
+							include: ["**/*"],
+						},
+					}),
+				);
+				assert.strictEqual(resolve("src", "@/a"), "src/a.ts");
+				assert.strictEqual(resolve("src/deep", "@/a"), "src/a.ts");
+				assert.strictEqual(resolve("src/skip", "@/a"), false);
+				assert.strictEqual(resolve("src", "pkg"), "node_modules/pkg/index.ts");
+				assert.strictEqual(resolve("test", "pkg"), "test/mock.ts");
+				assert.strictEqual(resolve("tools", "pkg"), "test/mock.ts");
+				// its own config comes first
+				assert.strictEqual(resolve("own", "@/mock"), "test/mock.ts");
+				assert.strictEqual(resolve("own", "@/a"), false);
+			});
+
+			it("should apply a listed file outside of the config's directory", () => {
+				const resolve = createResolve(
+					writeFiles({
+						...pkg,
+						"tsconfig.json": solution("./config/a.json"),
+						"config/a.json": {
+							compilerOptions: { paths: { "@/*": ["../src/*"] } },
+							files: ["../test/one.ts"],
+						},
+					}),
+					{ cacheWithContext: true },
+				);
+				assert.strictEqual(resolve("test", "@/a", "one.ts"), "src/a.ts");
+				assert.strictEqual(resolve("test", "@/a", "two.ts"), false);
+			});
+
+			it("should apply configs outside of their directory through symlinks", () => {
+				const root = writeFiles({
+					"app/tsconfig.json": solution("./config/a.json"),
+					"app/config/a.json": {
+						compilerOptions: { paths: { "@/*": ["../src/*"] } },
+						include: ["../src"],
+					},
+					"app/src/a.ts": "",
+				});
+				fs.symlinkSync(
+					path.join(root, "app"),
+					path.join(root, "link"),
+					"junction",
+				);
+				const resolve = createResolve(root, {}, "link/tsconfig.json");
+				assert.strictEqual(resolve("link/src", "@/a"), "app/src/a.ts");
+				assert.strictEqual(resolve("app/src", "@/a"), "app/src/a.ts");
+				assert.strictEqual(resolve("link/other", "@/a"), false);
+			});
+
+			it("should apply an absolute include beside the config's directory", () => {
+				const root = writeFiles({
+					"tsconfig.json": solution("./app"),
+					"app-shared/src/a.ts": "",
+				});
+				fs.mkdirSync(path.join(root, "app"));
+				const config = {
+					compilerOptions: { paths: { "@/*": ["../app-shared/src/*"] } },
+					include: [`${root.replace(/\\/g, "/")}/app-shared/src`],
+				};
+				fs.writeFileSync(
+					path.join(root, "app", "tsconfig.json"),
+					JSON.stringify(config),
+				);
+				assert.strictEqual(
+					createResolve(root)("app-shared/src", "@/a"),
+					"app-shared/src/a.ts",
+				);
+			});
+
+			it("should keep the main config first beside a symlinked reference", () => {
+				const root = writeFiles({
+					"external/app/tsconfig.json": {
+						compilerOptions: { paths: { alias: ["./ref"] } },
+						include: ["../../project/src"],
+					},
+					"external/app/ref.ts": "",
+					"project/tsconfig.json": {
+						include: ["src"],
+						compilerOptions: { paths: { alias: ["./main"] } },
+						references: [{ path: "./app" }],
+					},
+					"project/main.ts": "",
+					"project/src/a.ts": "",
+				});
+				fs.symlinkSync(
+					path.join(root, "external/app"),
+					path.join(root, "project/app"),
+					"junction",
+				);
+				assert.strictEqual(
+					createResolve(
+						root,
+						{},
+						"project/tsconfig.json",
+					)("project/src", "alias"),
+					"project/main.ts",
+				);
+			});
+
+			it("should apply outside includes beside a reference in a symlinked directory", () => {
+				const root = writeFiles({
+					"external/config/a.json": {
+						compilerOptions: { paths: { "@/*": ["../src/*"] } },
+						include: ["../src"],
+					},
+					"external/src/a.ts": "",
+					"project/tsconfig.json": {
+						references: [
+							{ path: "../link/config/a.json" },
+							{ path: "../moved/config/b.json" },
+						],
+					},
+					"other/config/b.json": {
+						compilerOptions: { paths: { "#/*": ["../src/*"] } },
+						include: ["../src"],
+					},
+					"other/src/b.ts": "",
+					"moved/src/b.ts": "",
+				});
+				fs.symlinkSync(
+					path.join(root, "external"),
+					path.join(root, "link"),
+					"junction",
+				);
+				// Only `moved/config` is a symlink, so `moved` isn't `other`
+				fs.symlinkSync(
+					path.join(root, "other/config"),
+					path.join(root, "moved/config"),
+					"junction",
+				);
+				const resolve = createResolve(root, {}, "project/tsconfig.json");
+				assert.strictEqual(resolve("external/src", "@/a"), "external/src/a.ts");
+				assert.strictEqual(resolve("link/src", "@/a"), "external/src/a.ts");
+				assert.strictEqual(resolve("other/src", "#/b"), "other/src/b.ts");
+				assert.strictEqual(resolve("moved/src", "#/b"), false);
+			});
+
+			it("should apply outside includes when the main config is in the symlinked directory", () => {
+				const root = writeFiles({
+					"external/config/tsconfig.json": {
+						references: [{ path: "./sub/a.json" }],
+					},
+					"external/config/sub/a.json": {
+						compilerOptions: { paths: { "@/*": ["../../src/*"] } },
+						include: ["../../src"],
+					},
+					"external/src/a.ts": "",
+				});
+				fs.symlinkSync(
+					path.join(root, "external"),
+					path.join(root, "link"),
+					"junction",
+				);
+				const resolve = createResolve(root, {}, "link/config/tsconfig.json");
+				assert.strictEqual(resolve("external/src", "@/a"), "external/src/a.ts");
+				assert.strictEqual(resolve("link/src", "@/a"), "external/src/a.ts");
+			});
+
+			it("should apply the main config to its real directory", () => {
+				const root = writeFiles({
+					"project/tsconfig.json": {
+						compilerOptions: { paths: { "@/*": ["./src/*"] } },
+					},
+					"project/src/a.ts": "",
+				});
+				fs.symlinkSync(
+					path.join(root, "project"),
+					path.join(root, "link"),
+					"junction",
+				);
+				const resolve = createResolve(root, {}, "link/tsconfig.json");
+				assert.strictEqual(resolve("link/src", "@/a"), "project/src/a.ts");
+				assert.strictEqual(resolve("project/src", "@/a"), "project/src/a.ts");
+			});
+
+			it("should apply the main config through the symlink of a reference", () => {
+				const root = writeFiles({
+					"project/tsconfig.json": {
+						compilerOptions: { paths: { "@/*": ["./src/*"] } },
+						references: [{ path: "../link/app/a.json" }],
+					},
+					"project/src/a.ts": "",
+					"project/packages/app/a.json": {
+						compilerOptions: { paths: { "#/*": ["./*"] } },
+						include: ["src"],
+					},
+					"project/packages/other/b.ts": "",
+				});
+				fs.symlinkSync(
+					path.join(root, "project/packages"),
+					path.join(root, "link"),
+					"junction",
+				);
+				const resolve = createResolve(root, {}, "project/tsconfig.json");
+				assert.strictEqual(resolve("link/other", "@/a"), "project/src/a.ts");
+			});
+
+			it("should keep the fallback of a `baseUrl` through symlinks", () => {
+				const root = writeFiles({
+					"real/tsconfig.json": {
+						...solution("./app"),
+						compilerOptions: { paths: { alias: ["./mapped"] } },
+					},
+					"real/app/tsconfig.json": { compilerOptions: { baseUrl: "./src" } },
+					"real/app/src/own.ts": "",
+					"real/mapped.ts": "",
+				});
+				fs.symlinkSync(
+					path.join(root, "real"),
+					path.join(root, "link"),
+					"junction",
+				);
+				for (const configFile of ["real/tsconfig.json", "link/tsconfig.json"]) {
+					const resolve = createResolve(root, {}, configFile);
+					for (const from of ["real/app", "link/app"]) {
+						if (configFile[0] === "r" && from[0] === "l") continue;
+						assert.strictEqual(resolve(from, "alias"), "real/mapped.ts");
+						assert.strictEqual(resolve(from, "own"), "real/app/src/own.ts");
+					}
+				}
+			});
+
+			it("should use the `baseUrl` of a reference without `paths`", () => {
+				const resolve = createResolve(
+					writeFiles({
+						"tsconfig.json": {
+							...solution("./app", "./tsconfig.lib.json"),
+							compilerOptions: {
+								paths: { "main/*": ["./main/*"], util: ["./main/util"] },
+							},
+						},
+						"app/tsconfig.json": {
+							compilerOptions: { baseUrl: "./src" },
+							references: [{ path: "./inner" }],
+						},
+						"app/inner/tsconfig.json": { compilerOptions: { baseUrl: "." } },
+						"tsconfig.lib.json": {
+							compilerOptions: { baseUrl: "./lib" },
+							include: ["lib"],
+						},
+						"app/src/util.ts": "",
+						"app/inner/own.ts": "",
+						"lib/util.ts": "",
+						"main/util.ts": "",
+						"main/x.ts": "",
+					}),
+				);
+				assert.strictEqual(resolve("app", "util"), "app/src/util.ts");
+				assert.strictEqual(resolve("app/inner", "own"), "app/inner/own.ts");
+				assert.strictEqual(resolve("app/inner", "util"), "app/src/util.ts");
+				assert.strictEqual(resolve("lib", "util"), "lib/util.ts");
+				assert.strictEqual(resolve("main", "util"), "main/util.ts");
+				// the paths of the main config still apply
+				for (const from of ["app", "app/inner", "lib"]) {
+					assert.strictEqual(resolve(from, "main/x"), "main/x.ts");
+				}
+			});
+
+			it("should keep `preferRelative` and `aliasFields` without a matching path", () => {
+				const root = writeFiles({
+					"tsconfig.json": {
+						...solution("./tsconfig.app.json"),
+						compilerOptions: { paths: { other: ["./main/other"] } },
+					},
+					"tsconfig.app.json": {
+						compilerOptions: { baseUrl: "./mapped", paths: {} },
+						include: ["src"],
+					},
+					"package.json": { browser: { pkg: "./src/browser.ts" } },
+					"mapped/pkg.ts": "",
+					"src/browser.ts": "",
+					"src/pkg.ts": "",
+				});
+				assert.strictEqual(createResolve(root)("src", "pkg"), "mapped/pkg.ts");
+				assert.strictEqual(
+					createResolve(root, { preferRelative: true })("src", "pkg"),
+					"src/pkg.ts",
+				);
+				assert.strictEqual(
+					createResolve(root, { aliasFields: ["browser"] })("src", "pkg"),
+					"src/browser.ts",
+				);
+			});
+
+			it("should yield each result once", (t, done) => {
+				const root = writeFiles({
+					"tsconfig.json": {
+						...solution("./tsconfig.app.json"),
+						compilerOptions: {
+							paths: { pkg: ["./main/pkg"], "*": ["./any/*"] },
+						},
+					},
+					"tsconfig.app.json": {
+						compilerOptions: { baseUrl: "./mapped", paths: {} },
+						include: ["src"],
+					},
+					"any/pkg.ts": "",
+					"main/pkg.ts": "",
+					"mapped/pkg.ts": "",
+					"node_modules/pkg/index.ts": "",
+				});
+				const resolver = ResolverFactory.createResolver({
+					fileSystem: fs,
+					extensions: [".ts"],
+					tsconfig: {
+						configFile: path.join(root, "tsconfig.json"),
+						references: "auto",
+					},
+				});
+				/** @type {string[]} */
+				const results = [];
+				/**
+				 * @param {EXPECTED_ANY} result result
+				 * @returns {void}
+				 */
+				const yield_ = (result) => {
+					results.push(path.relative(root, result.path).replace(/\\/g, "/"));
+				};
+				let runs = 2;
+				const run = () => {
+					results.length = 0;
+					resolver.resolve(
+						{},
+						path.join(root, "src"),
+						"pkg",
+						{ yield: yield_ },
+						(err) => {
+							if (err) return done(err);
+							assert.deepStrictEqual(results, [
+								"mapped/pkg.ts",
+								"main/pkg.ts",
+								"any/pkg.ts",
+								"node_modules/pkg/index.ts",
+							]);
+							if (--runs === 0) return done();
+							run();
+						},
+					);
+				};
+				run();
+			});
+
+			it("should use `*` targets that are not a directory", () => {
+				const root = writeFiles({
+					"tsconfig.json": {
+						...solution("./tsconfig.app.json"),
+						compilerOptions: {
+							paths: { "*": ["./gen/*.gen", "./main/*"], foo: ["./main/foo"] },
+						},
+					},
+					"tsconfig.app.json": {
+						compilerOptions: {
+							baseUrl: "./base",
+							paths: { "*": ["../src/*/index", "../any.d.ts"] },
+						},
+						include: ["app"],
+					},
+					"base/own.ts": "",
+					"gen/bar.gen.ts": "",
+					"main/bar.ts": "",
+					"main/foo.ts": "",
+					"main/only.ts": "",
+					"node_modules/pkg/index.ts": "",
+					"src/foo/index.ts": "",
+				});
+				const resolve = createResolve(root);
+				assert.strictEqual(resolve("", "bar"), "gen/bar.gen.ts");
+				assert.strictEqual(resolve("", "only"), "main/only.ts");
+				assert.strictEqual(resolve("", "pkg"), "node_modules/pkg/index.ts");
+				assert.strictEqual(resolve("", "missing"), false);
+				assert.strictEqual(resolve("app", "foo"), "src/foo/index.ts");
+				assert.strictEqual(resolve("app", "own"), "base/own.ts");
+				assert.strictEqual(resolve("app", "bar"), "gen/bar.gen.ts");
+				// a target without a wildcard takes every module
+				fs.writeFileSync(path.join(root, "any.d.ts"), "");
+				assert.strictEqual(createResolve(root)("app", "pkg"), "any.d.ts");
+			});
+
+			it("should replace extensions before the fallback", () => {
+				const resolve = createResolve(
+					writeFiles({
+						"tsconfig.json": {
+							...solution("./tsconfig.app.json"),
+							compilerOptions: { paths: { "lib/*": ["./main/*"] } },
+						},
+						"tsconfig.app.json": {
+							compilerOptions: { paths: { "*": ["./src/*"] } },
+							include: ["src"],
+						},
+						"main/x.ts": "",
+						"src/lib/x.ts": "",
+					}),
+					{ extensionAlias: { ".js": [".ts", ".js"] } },
+				);
+				assert.strictEqual(resolve("src", "lib/x.js"), "src/lib/x.ts");
 			});
 
 			it("should include everything but packages by default", () => {
@@ -2862,6 +3343,40 @@ describe("TsconfigPathsPlugin", () => {
 				assert.strictEqual(any("src", "sub/x"), "src/sub/x.ts");
 				assert.strictEqual(any("src", "sub/y"), "main/sub/y.ts");
 				assert.strictEqual(any("src", "sub/z"), false);
+			});
+
+			it("should try the `*` path and `baseUrl` of the selected config before the fallback", () => {
+				for (const compilerOptions of [
+					{ paths: { "*": ["./src/*"] } },
+					{ baseUrl: "./src", paths: { "@/*": ["./*"] } },
+				]) {
+					const resolve = createResolve(
+						writeFiles({
+							"tsconfig.json": {
+								...solution("./tsconfig.app.json"),
+								compilerOptions: {
+									paths: { pkg: ["./main/pkg"], "lib/*": ["./main/lib/*"] },
+								},
+							},
+							"tsconfig.app.json": { compilerOptions, include: ["src"] },
+							"main/pkg.ts": "",
+							"main/lib/x.ts": "",
+							"main/lib/y.ts": "",
+							"src/pkg.ts": "",
+							"src/lib/x.ts": "",
+							"node_modules/dep/index.ts": "",
+						}),
+					);
+					assert.strictEqual(resolve("src", "pkg"), "src/pkg.ts");
+					assert.strictEqual(resolve("src", "lib/x"), "src/lib/x.ts");
+					assert.strictEqual(resolve("src", "lib/y"), "main/lib/y.ts");
+					assert.strictEqual(
+						resolve("src", "dep"),
+						"node_modules/dep/index.ts",
+					);
+					assert.strictEqual(resolve("src", "missing"), false);
+					assert.strictEqual(resolve("main", "pkg"), "main/pkg.ts");
+				}
 			});
 
 			it("should not include packages through a wildcard in a name", () => {
