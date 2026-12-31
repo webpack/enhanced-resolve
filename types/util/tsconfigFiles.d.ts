@@ -1,5 +1,5 @@
 /**
- * Which directories a tsconfig.json applies to.
+ * Which files and directories a tsconfig.json applies to.
  */
 export type TsconfigFiles = {
 	/**
@@ -11,22 +11,38 @@ export type TsconfigFiles = {
 	 */
 	windows: boolean;
 	/**
-	 * matches the directories it includes
+	 * matches the directories it includes, `null` when it includes none as a whole
 	 */
-	include: RegExp;
+	include: RegExp | null;
 	/**
-	 * matches the directories it excludes
+	 * matches the files and directories it excludes
 	 */
 	exclude: RegExp | null;
+	/**
+	 * matches the files it includes, before `exclude`
+	 */
+	includeFile: RegExp | null;
+	/**
+	 * the files it lists, which `exclude` doesn't affect
+	 */
+	files: Set<string>;
+	/**
+	 * whether files of one directory can differ
+	 */
+	perFile: boolean;
+	/**
+	 * whether it includes something outside of `root`
+	 */
+	outside: boolean;
 };
 /**
- * Find the directories a config includes. The resolver knows the directory a
- * request comes from and not the file, so only patterns that take every file of
- * a directory count: "src" does, "src/*.test.ts" and `files` don't.
+ * Compile what a config includes. When only the directory of a request is known
+ * and not its file, just the patterns that take every file of a directory count:
+ * "src" does, "src/*.test.ts" and `files` don't.
  * @param {Resolver} resolver resolver instance
  * @param {string} configDir directory of the config
  * @param {{ files?: unknown, include?: unknown, exclude?: unknown, compilerOptions?: { outDir?: unknown, declarationDir?: unknown } }} config the config
- * @returns {TsconfigFiles | null} the directories, `null` when it includes none
+ * @returns {TsconfigFiles} what it includes
  */
 export function compileTsconfigFiles(
 	resolver: Resolver,
@@ -40,16 +56,23 @@ export function compileTsconfigFiles(
 			declarationDir?: unknown;
 		};
 	},
-): TsconfigFiles | null;
+): TsconfigFiles;
 /**
- * @param {TsconfigFiles} files the directories of a config
- * @param {string} context path the directory of the config was reached by, which may be a symlink
- * @param {string} directory `context` or a directory in it
+ * @param {TsconfigFiles} files what a config includes
+ * @param {string} directory a directory
  * @returns {boolean} whether the config includes the directory
  */
 export function includesDirectory(
-	files: TsconfigFiles,
-	context: string,
+	{ windows, include, exclude }: TsconfigFiles,
 	directory: string,
+): boolean;
+/**
+ * @param {TsconfigFiles} files what a config includes
+ * @param {string} file a file
+ * @returns {boolean} whether the config includes the file
+ */
+export function includesFile(
+	{ windows, files, includeFile, exclude }: TsconfigFiles,
+	file: string,
 ): boolean;
 import type Resolver from "../Resolver.js";
