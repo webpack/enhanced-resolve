@@ -2864,6 +2864,40 @@ describe("TsconfigPathsPlugin", () => {
 				assert.strictEqual(any("src", "sub/z"), false);
 			});
 
+			it("should try the `*` path and `baseUrl` of the selected config before the fallback", () => {
+				for (const compilerOptions of [
+					{ paths: { "*": ["./src/*"] } },
+					{ baseUrl: "./src", paths: { "@/*": ["./*"] } },
+				]) {
+					const resolve = createResolve(
+						writeFiles({
+							"tsconfig.json": {
+								...solution("./tsconfig.app.json"),
+								compilerOptions: {
+									paths: { pkg: ["./main/pkg"], "lib/*": ["./main/lib/*"] },
+								},
+							},
+							"tsconfig.app.json": { compilerOptions, include: ["src"] },
+							"main/pkg.ts": "",
+							"main/lib/x.ts": "",
+							"main/lib/y.ts": "",
+							"src/pkg.ts": "",
+							"src/lib/x.ts": "",
+							"node_modules/dep/index.ts": "",
+						}),
+					);
+					assert.strictEqual(resolve("src", "pkg"), "src/pkg.ts");
+					assert.strictEqual(resolve("src", "lib/x"), "src/lib/x.ts");
+					assert.strictEqual(resolve("src", "lib/y"), "main/lib/y.ts");
+					assert.strictEqual(
+						resolve("src", "dep"),
+						"node_modules/dep/index.ts",
+					);
+					assert.strictEqual(resolve("src", "missing"), false);
+					assert.strictEqual(resolve("main", "pkg"), "main/pkg.ts");
+				}
+			});
+
 			it("should not include packages through a wildcard in a name", () => {
 				const resolve = createResolve(
 					writeFiles({
