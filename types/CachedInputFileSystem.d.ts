@@ -178,6 +178,7 @@ declare class CacheBackend {
 	): void;
 	/**
 	 * @param {(string | Buffer | URL | number | (string | URL | Buffer | number)[] | Set<string | URL | Buffer | number>)=} what what to purge
+	 * @param {{ exact?: boolean }=} options options; `exact: true` removes only the parents' own entries
 	 */
 	purgeParent(
 		what?:
@@ -189,6 +190,11 @@ declare class CacheBackend {
 					| (string | URL | Buffer | number)[]
 					| Set<string | URL | Buffer | number>
 			  )
+			| undefined,
+		options?:
+			| {
+					exact?: boolean;
+			  }
 			| undefined,
 	): void;
 	/**
