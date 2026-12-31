@@ -195,9 +195,10 @@ declare class CacheBackend {
 	): void;
 	/**
 	 * @param {string} path path this backend failed for
-	 * @returns {EXPECTED_ANY} what the fallback backend has cached for it, if anything
+	 * @param {NodeJS.ErrnoException} err the error
+	 * @returns {EXPECTED_ANY} what the fallback backend has cached for a missing path, if anything
 	 */
-	_getFallback(path: string): EXPECTED_ANY;
+	_getFallback(path: string, err: NodeJS.ErrnoException): EXPECTED_ANY;
 	/**
 	 * @param {string} path path
 	 * @param {Error | null} err error

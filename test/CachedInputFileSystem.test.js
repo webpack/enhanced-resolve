@@ -1341,6 +1341,13 @@ describe("virtual files in the stat cache", () => {
 		return { fs, stats, resolver };
 	};
 
+	/**
+	 * @param {import("../").CachedInputFileSystem} fs cached file system
+	 * @returns {NonNullable<import("../").CachedInputFileSystem["lstatSync"]>} its `lstatSync`
+	 */
+	const getLstatSync = (fs) =>
+		/** @type {NonNullable<typeof fs.lstatSync>} */ (fs.lstatSync);
+
 	it("should resolve a file only the stat cache has", (t, done) => {
 		const { fs, stats, resolver } = setup();
 		addVirtualFile(fs, "/p/virtual.js", stats);
@@ -1372,5 +1379,38 @@ describe("virtual files in the stat cache", () => {
 		assert.strictEqual(lstatSync("/p/virtual.js"), stats);
 		assert.strictEqual(lstatSync("/p/virtual.js"), stats);
 		assert.throws(() => lstatSync("/p/missing.js"), { code: "ENOENT" });
+	});
+
+	it("should not answer lstat with an expired stat", (t, done) => {
+		const volume = Volume.fromJSON({ "/p/a.js": "" });
+		const fs = new CachedInputFileSystem(
+			// @ts-expect-error for tests
+			volume,
+			100,
+		);
+		const lstat = getLstatSync(fs);
+		fs.statSync("/p/a.js");
+		volume.unlinkSync("/p/a.js");
+		setTimeout(() => {
+			assert.throws(() => lstat("/p/a.js"), { code: "ENOENT" });
+			done();
+		}, 250);
+	});
+
+	it("should report an lstat error other than a missing path", () => {
+		const volume = Volume.fromJSON({ "/p/a.js": "" });
+		const fs = new CachedInputFileSystem(
+			// @ts-expect-error for tests
+			{
+				statSync: volume.statSync.bind(volume),
+				lstatSync: () => {
+					throw Object.assign(new Error("denied"), { code: "EACCES" });
+				},
+			},
+			4000,
+		);
+		const lstat = getLstatSync(fs);
+		fs.statSync("/p/a.js");
+		assert.throws(() => lstat("/p/a.js"), { code: "EACCES" });
 	});
 });
