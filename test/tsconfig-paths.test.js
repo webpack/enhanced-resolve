@@ -2878,6 +2878,51 @@ describe("TsconfigPathsPlugin", () => {
 				assert.strictEqual(resolve("link/other", "@/a"), false);
 			});
 
+			it("should apply an absolute include beside the config's directory", () => {
+				const root = writeFiles({
+					"tsconfig.json": solution("./app"),
+					"app-shared/src/a.ts": "",
+				});
+				fs.mkdirSync(path.join(root, "app"));
+				const config = {
+					compilerOptions: { paths: { "@/*": ["../app-shared/src/*"] } },
+					include: [`${root.replace(/\\/g, "/")}/app-shared/src`],
+				};
+				fs.writeFileSync(
+					path.join(root, "app", "tsconfig.json"),
+					JSON.stringify(config),
+				);
+				assert.strictEqual(
+					createResolve(root)("app-shared/src", "@/a"),
+					"app-shared/src/a.ts",
+				);
+			});
+
+			it("should keep the fallback of a `baseUrl` through symlinks", () => {
+				const root = writeFiles({
+					"real/tsconfig.json": {
+						...solution("./app"),
+						compilerOptions: { paths: { alias: ["./mapped"] } },
+					},
+					"real/app/tsconfig.json": { compilerOptions: { baseUrl: "./src" } },
+					"real/app/src/own.ts": "",
+					"real/mapped.ts": "",
+				});
+				fs.symlinkSync(
+					path.join(root, "real"),
+					path.join(root, "link"),
+					"junction",
+				);
+				for (const configFile of ["real/tsconfig.json", "link/tsconfig.json"]) {
+					const resolve = createResolve(root, {}, configFile);
+					for (const from of ["real/app", "link/app"]) {
+						if (configFile[0] === "r" && from[0] === "l") continue;
+						assert.strictEqual(resolve(from, "alias"), "real/mapped.ts");
+						assert.strictEqual(resolve(from, "own"), "real/app/src/own.ts");
+					}
+				}
+			});
+
 			it("should use the `baseUrl` of a reference without `paths`", () => {
 				const resolve = createResolve(
 					writeFiles({
