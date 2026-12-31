@@ -11,7 +11,7 @@ const { afterEach, beforeEach, describe, it } = require("./_runner");
 // eslint-disable-next-line jsdoc/reject-any-type
 /** @typedef {any} EXPECTED_ANY */
 /** @typedef {(err: NodeJS.ErrnoException | null, result?: EXPECTED_ANY) => void} Callback */
-/** @typedef {{ [name: string]: (file: string, callback: Callback) => void }} Overrides */
+/** @typedef {{ [name: string]: EXPECTED_ANY }} Overrides */
 
 const EXTENSIONS = [".ts", ".tsx", ".mjs", ".js"];
 const COUNT = 20;
@@ -35,6 +35,9 @@ describe("missing files answered from directory listings", () => {
 	let root;
 	/** @type {string[]} */
 	let calls;
+	/** @type {number} how long a `statSync` seems to take, in nanoseconds */
+	let elapsed;
+	const { hrtime } = process;
 	/** @type {Set<Callback>} */
 	const pending = new Set();
 
@@ -58,10 +61,15 @@ describe("missing files answered from directory listings", () => {
 	beforeEach(() => {
 		root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "listing-"));
 		calls = [];
+		elapsed = 0;
+		process.hrtime = /** @type {typeof hrtime} */ (
+			Object.assign(() => [0, elapsed], { bigint: hrtime.bigint })
+		);
 		for (let i = 0; i < COUNT; i++) write(`f${i}.js`);
 	});
 
 	afterEach(async () => {
+		process.hrtime = hrtime;
 		// a late call must not reach the next test
 		await settle();
 		removeDirectory(root);
@@ -105,6 +113,14 @@ describe("missing files answered from directory listings", () => {
 			};
 		};
 		for (const name of ["lstat", "stat", "readdir"]) record(name);
+		fileSystem.statSync = (/** @type {string} */ file) => {
+			calls.push(`statSync ${path.relative(root, file) || "."}`);
+			const stats = fs.statSync(file);
+			stats.mtimeMs -= age;
+			stats.ctimeMs -= age;
+			return stats;
+		};
+		if ("statSync" in overrides) fileSystem.statSync = overrides.statSync;
 		return new CachedInputFileSystem(fileSystem, duration);
 	};
 
@@ -172,10 +188,71 @@ describe("missing files answered from directory listings", () => {
 		calls.length = 0;
 		assert.strictEqual(await resolve(fileSystem, "./f9"), "f9.js");
 		assert.deepStrictEqual(callsOf("lstat"), ["f9.js"]);
-		assert.deepStrictEqual(
-			callsOf("stat").filter((file) => file === "."),
-			["."],
-		);
+		assert.ok(callsOf("statSync").length > 0);
+		assert.ok(!callsOf("stat").includes("."));
+	});
+
+	/** @type {{ [when: string]: EXPECTED_ANY }} */
+	const unusable = {
+		"there is none": undefined,
+		"it throws": () => {
+			throw new Error("not implemented");
+		},
+		"it answers differently": () => fs.statSync(__filename),
+	};
+
+	it("should ask for each file without a usable `statSync`", async () => {
+		for (const when of Object.keys(unusable)) {
+			const fileSystem = createFileSystem({ statSync: unusable[when] });
+			await warm(fileSystem);
+			calls.length = 0;
+			assert.strictEqual(await resolve(fileSystem, "./f9"), "f9.js", when);
+			assert.ok(callsOf("lstat").includes("f9.ts"), when);
+		}
+	});
+
+	listedIt("should stop listing when `statSync` is slow", async () => {
+		const fileSystem = createFileSystem();
+		await warm(fileSystem);
+		calls.length = 0;
+		// a few slow calls between fast ones are fine
+		for (let i = 0; i < 120; i++) {
+			elapsed = i % 30 === 0 ? 1e6 : 0;
+			await lstat(fileSystem, path.join(root, `fast${i}`));
+		}
+		assert.strictEqual(callsOf("statSync").length, 120);
+		calls.length = 0;
+		elapsed = 1e6;
+		for (let i = 0; i < 20; i++) {
+			await lstat(fileSystem, path.join(root, `slow${i}`));
+		}
+		assert.ok(callsOf("statSync").length <= 5);
+		assert.ok(callsOf("lstat").length >= 15);
+	});
+
+	listedIt("should answer the others when a callback throws", async () => {
+		const fileSystem = createFileSystem();
+		await warm(fileSystem);
+		calls.length = 0;
+		const { nextTick } = process;
+		/** @type {(() => void)[]} */
+		const rethrown = [];
+		/** @type {EXPECTED_ANY} */
+		(fileSystem).lstat(path.join(root, "a.js"), () => {
+			// what the error is thrown again with
+			process.nextTick = /** @type {typeof nextTick} */ (
+				(/** @type {() => void} */ fn) => {
+					process.nextTick = nextTick;
+					rethrown.push(fn);
+				}
+			);
+			throw new Error("from the callback");
+		});
+		const other = await lstat(fileSystem, path.join(root, "b.js"));
+		assert.strictEqual(other.code, "ENOENT");
+		assert.deepStrictEqual(calls, ["statSync ."]);
+		assert.strictEqual(rethrown.length, 1);
+		assert.throws(rethrown[0], /from the callback/);
 	});
 
 	listedIt("should share comparisons between concurrent lookups", async () => {
@@ -186,7 +263,7 @@ describe("missing files answered from directory listings", () => {
 			Array.from({ length: 10 }, (_, i) => resolve(fileSystem, `./f${i + 10}`)),
 		);
 		assert.strictEqual(callsOf("lstat").length, 10);
-		assert.ok(callsOf("stat").filter((file) => file === ".").length < 10);
+		assert.ok(callsOf("statSync").length < 10);
 	});
 
 	it("should prefer a file created after the listing", async () => {
@@ -201,6 +278,7 @@ describe("missing files answered from directory listings", () => {
 		/** @type {(result: string | false) => void} */
 		let done = () => {};
 		const fileSystem = createFileSystem({
+			statSync: undefined,
 			stat: (file, callback) => {
 				fs.stat(file, (err, stats) => {
 					if (stats) {
@@ -225,6 +303,14 @@ describe("missing files answered from directory listings", () => {
 		armed = true;
 		await resolve(fileSystem, "./f8");
 		if (armed) return;
+		assert.strictEqual(await result, "f9.ts");
+	});
+
+	it("should prefer a file created right after the lookup", async () => {
+		const fileSystem = createFileSystem();
+		await warm(fileSystem);
+		const result = resolve(fileSystem, "./f9");
+		write("f9.ts");
 		assert.strictEqual(await result, "f9.ts");
 	});
 
@@ -262,7 +348,10 @@ describe("missing files answered from directory listings", () => {
 
 	/** @type {{ [when: string]: Overrides[""] }} */
 	const unreadable = {
-		"it can't be listed": (file, callback) => callback(new Error("EACCES")),
+		"it can't be listed": (
+			/** @type {string} */ file,
+			/** @type {Callback} */ callback,
+		) => callback(new Error("EACCES")),
 		"listing it throws": () => {
 			throw new Error("not implemented");
 		},
@@ -405,6 +494,31 @@ describe("missing files answered from directory listings", () => {
 			});
 		});
 		assert.ok(stats.isFile());
+	});
+
+	it("should find a file with a longer name created in the callback", async () => {
+		const fileSystem = createFileSystem();
+		await warm(fileSystem);
+		const stats = await new Promise((fulfill) => {
+			/** @type {EXPECTED_ANY} */
+			(fileSystem).lstat(path.join(root, "gen"), () => {
+				write("gen.ts");
+				fulfill(lstat(fileSystem, path.join(root, "gen.ts")));
+			});
+		});
+		assert.ok(stats.isFile());
+	});
+
+	listedIt("should seldom list a directory that keeps changing", async () => {
+		const fileSystem = createFileSystem();
+		await warm(fileSystem);
+		calls.length = 0;
+		for (let i = 0; i < 40; i++) {
+			write(`new${i}`);
+			await lstat(fileSystem, path.join(root, `none${i}`));
+			await settle();
+		}
+		assert.ok(callsOf("readdir").length <= 2);
 	});
 
 	it("should pass many missing files", async () => {

@@ -18,13 +18,13 @@ export type Stat = (
 		stats?: import("fs").Stats,
 	) => void,
 ) => void;
+export type StatSync = (path: string) => import("fs").Stats;
 export type Readdir = (
 	path: string,
 	callback: (err: NodeJS.ErrnoException | null, names?: string[]) => void,
 ) => void;
 export type Lookup = {
 	path: string;
-	name: string;
 	callback: LstatCallback;
 };
 export type Directory = {
@@ -53,10 +53,6 @@ export type Directory = {
 	 */
 	names: Set<string> | undefined;
 	/**
-	 * whether its stats are being compared
-	 */
-	checking: boolean;
-	/**
 	 * lookups the next comparison answers
 	 */
 	waiting: Lookup[];
@@ -64,8 +60,8 @@ export type Directory = {
 /**
  * An `lstat` that answers missing files from a listing of their directory. The
  * directory's timestamps are compared after each lookup starts, so an answer is
- * never older than the one of a real `lstat`. Misses that follow each other, as
- * the extensions of one request, share a comparison.
+ * never older than the one of a real `lstat`. A `statSync` of a local directory
+ * costs a small part of an async call, and lookups of one tick share it.
  * @param {FileSystem} fileSystem file system
  * @returns {{ lstat: Lstat, release: () => void } | undefined} the function and one that drops the listings, `undefined` when listings can't be trusted
  */
