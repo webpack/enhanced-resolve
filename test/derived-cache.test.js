@@ -226,6 +226,7 @@ for (const useSyncFileSystemCalls of [false, true]) {
 				["/app/src/../src/a", undefined],
 				["/app/src/a/b/../..", undefined],
 				["/app//src/a", undefined],
+				["/app/.\\x/a", undefined],
 				["/app/src/.", { descriptionFiles: [".package.json"] }],
 			]) {
 				const { fileSystem } = createFileSystem(volume);
