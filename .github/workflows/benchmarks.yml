@@ -53,7 +53,7 @@ jobs:
   # File system calls only count in wall-clock time, and that is only comparable
   # between runs on a machine nobody else uses
   benchmark-walltime:
-    runs-on: codspeed-macro
+    runs-on: codspeed-macro-x64-ryzen-9950x-ubuntu-24-04
     timeout-minutes: 15
     permissions:
       contents: read

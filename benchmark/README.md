@@ -175,9 +175,13 @@ Both jobs share the same bench cases — `benchmark/with-codspeed.mjs` routes
 both modes through the identical instrumented code path, so there is nothing
 per-case to add for memory tracking.
 
-A third job runs `npm run benchmark:walltime` in `walltime` mode on CodSpeed's
-own runner (`codspeed-macro`), because times from GitHub's shared runners vary
-too much to compare. That runner must be available to the organization.
+A third job runs `npm run benchmark:walltime` in `walltime` mode on one of
+CodSpeed's own machines, a
+[macro runner](https://codspeed.io/docs/features/macro-runners), because times
+from GitHub's shared runners vary too much to compare. Its minutes are paid from
+the organization's CodSpeed credits. As this repository is public, an
+organization owner must allow public repositories once in **Organization
+Settings → Actions → Runner groups → Default**; until then the job stays queued.
 
 Authentication is via the `CODSPEED_TOKEN` repo secret. Both `CODSPEED_TOKEN`
 and CodSpeed repo enablement must be configured by a repo admin once — see
