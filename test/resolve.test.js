@@ -539,7 +539,7 @@ describe("Resolver internals", () => {
 
 	describe("when the logging retry differs from the first pass", () => {
 		/**
-		 * @param {(request: import("../lib/types").ResolveRequest, resolveContext: import("../lib/types").ResolveContext, callback: (err?: Error | null, result?: import("../lib/types").ResolveRequest | null) => void) => void} retry second pass
+		 * @param {(request: import("../lib/ResolverFactory").ResolveRequest, resolveContext: import("../lib/ResolverFactory").ResolveContext, callback: (err?: Error | null, result?: import("../lib/ResolverFactory").ResolveRequest | null) => void) => void} retry second pass
 		 * @returns {import("../lib/Resolver")} resolver
 		 */
 		const createFlaky = (retry) => {

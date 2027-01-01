@@ -3,7 +3,7 @@ export { findFailedRequests };
 export { findFailure };
 export { getFailedRequests };
 export { noteRecursion };
-import type { ResolveRequest } from "../types.js";
+import type { ResolveRequest } from "../ResolverFactory.js";
 export type StackNode = {
 	/**
 	 * parent

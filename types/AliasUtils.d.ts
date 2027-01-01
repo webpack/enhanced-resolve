@@ -5,7 +5,7 @@ import type {
 	ResolveContext,
 	ResolveRequest,
 	ResolveStepHook,
-} from "./types.js";
+} from "./ResolverFactory.js";
 export type Alias = string | string[] | false;
 export type AliasOption = {
 	alias: Alias;

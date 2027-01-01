@@ -23,4 +23,4 @@ declare class DescriptionFilePlugin {
 	apply(resolver: Resolver): void;
 }
 import type Resolver from "./Resolver.js";
-import type { ResolveStepHook } from "./types.js";
+import type { ResolveStepHook } from "./ResolverFactory.js";

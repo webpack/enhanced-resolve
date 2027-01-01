@@ -1,6 +1,6 @@
 export = SymlinkPlugin;
 /** @import { DerivedCache } from "./util/derivedCache.js" */
-/** @import { ResolveRequest, ResolveStepHook } from "./types.js" */
+/** @import { ResolveRequest, ResolveStepHook } from "./ResolverFactory.js" */
 /** @import Resolver from "./Resolver.js" */
 declare class SymlinkPlugin {
 	source: string | ResolveStepHook;
@@ -19,5 +19,5 @@ declare class SymlinkPlugin {
 	 */
 	apply(resolver: Resolver): void;
 }
-import type { ResolveStepHook } from "./types.js";
+import type { ResolveStepHook } from "./ResolverFactory.js";
 import type Resolver from "./Resolver.js";

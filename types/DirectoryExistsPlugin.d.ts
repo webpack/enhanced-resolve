@@ -1,6 +1,6 @@
 export = DirectoryExistsPlugin;
 /** @import Resolver from "./Resolver.js" */
-/** @import { ResolveStepHook } from "./types.js" */
+/** @import { ResolveStepHook } from "./ResolverFactory.js" */
 declare class DirectoryExistsPlugin {
 	source: string | ResolveStepHook;
 	target: string | ResolveStepHook;
@@ -19,4 +19,4 @@ declare class DirectoryExistsPlugin {
 	apply(resolver: Resolver): void;
 }
 import type Resolver from "./Resolver.js";
-import type { ResolveStepHook } from "./types.js";
+import type { ResolveStepHook } from "./ResolverFactory.js";

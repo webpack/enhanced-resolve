@@ -13,7 +13,7 @@ declare class TsconfigPathsPlugin {
 	/**
 	 * Paths maps by the parsed tsconfig.json they were built from; a cached
 	 * file system hands back the same object until the file changes.
-	 * @type {WeakMap<JsonObject, { configPath: string, map: TsconfigPathsMap, files: [string, unknown][], realPaths: [string, string | ReadFailed][], isFile: [string, boolean][] }>}
+	 * @type {WeakMap<JsonObject, { configPath: string, map: TsconfigPathsMap, files: [string, unknown][], realPaths: [string, string | symbol][], isFile: [string, boolean][] }>}
 	 */
 	_pathsMapCache: WeakMap<
 		JsonObject,
@@ -21,7 +21,7 @@ declare class TsconfigPathsPlugin {
 			configPath: string;
 			map: TsconfigPathsMap;
 			files: [string, unknown][];
-			realPaths: [string, string | ReadFailed][];
+			realPaths: [string, string | symbol][];
 			isFile: [string, boolean][];
 		}
 	>;
@@ -209,16 +209,17 @@ declare class TsconfigPathsPlugin {
 import type Resolver from "./Resolver.js";
 import type {
 	BuildInputs,
-	Context,
-	JsonObject,
-	ReadFailed,
 	ReferencedProject,
-	ResolveContext,
-	ResolveRequest,
-	ResolveStepHook,
 	Tsconfig,
 	TsconfigPathsData,
 	TsconfigPathsMap,
 	TsconfigReference,
-} from "./types.js";
-import type { TsconfigOptions } from "./ResolverFactory.js";
+} from "./util/tsconfigFiles.js";
+import type {
+	Context,
+	ResolveContext,
+	ResolveRequest,
+	ResolveStepHook,
+	TsconfigOptions,
+} from "./ResolverFactory.js";
+import type { JsonObject } from "./util/fs.js";

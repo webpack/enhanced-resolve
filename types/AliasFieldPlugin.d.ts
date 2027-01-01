@@ -28,7 +28,9 @@ declare class AliasFieldPlugin {
 	apply(resolver: Resolver): void;
 }
 import type Resolver from "./Resolver.js";
-import type { JsonObject, JsonPrimitive, ResolveStepHook } from "./types.js";
+import type { JsonObject, JsonPrimitive } from "./util/fs.js";
+import type { ResolveStepHook } from "./ResolverFactory.js";
 /** @import Resolver from "./Resolver.js" */
-/** @import { JsonObject, JsonPrimitive, ResolveRequest, ResolveStepHook } from "./types.js" */
+/** @import { JsonObject, JsonPrimitive } from "./util/fs.js" */
+/** @import { ResolveRequest, ResolveStepHook } from "./ResolverFactory.js" */
 declare const NO_FIELD_OBJECT: unique symbol;

@@ -17,7 +17,11 @@ declare const _exports: ResolveFunctionAsync & {
 	readonly TsconfigPathsPlugin: typeof import("./TsconfigPathsPlugin");
 	readonly forEachBail: <T, Z>(
 		array: T[],
-		iterator: import("./types.js").Iterator<T, Z>,
+		iterator: (
+			item: T,
+			callback: (err?: null | Error, result?: null | Z) => void,
+			i: number,
+		) => void,
 		callback: (err?: null | Error, result?: null | Z, i?: number) => void,
 	) => void;
 };
@@ -27,7 +31,7 @@ import type {
 	ResolveFunctionAsync,
 	ResolveFunctionPromise,
 	ResolveOptionsOptionalFS,
-} from "./types.js";
+} from "./ResolverFactory.js";
 /**
  * @param {ResolveOptionsOptionalFS} options Resolver options
  * @returns {ResolveFunctionAsync} Resolver function

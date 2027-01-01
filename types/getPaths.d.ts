@@ -1,6 +1,6 @@
 export = getPaths;
-import type { FileSystem, GetPathsResult } from "./types.js";
-/** @import { FileSystem, GetPathsResult } from "./types.js" */
+import type { FileSystem } from "./util/fs.js";
+/** @import { FileSystem } from "./util/fs.js" */
 /**
  * Walk `path` from tip to root, returning every ancestor directory (plus the
  * input itself) in `paths`, and each corresponding segment name in `segments`.
@@ -9,9 +9,12 @@ import type { FileSystem, GetPathsResult } from "./types.js";
  * it as read-only. Callers that need to mutate (currently only
  * `SymlinkPlugin`) should `slice()` the arrays locally before writing.
  * @param {string} path path
- * @returns {GetPathsResult} paths and segments
+ * @returns {{ paths: string[], segments: string[] }} paths and segments
  */
-declare function getPaths(path: string): GetPathsResult;
+declare function getPaths(path: string): {
+	paths: string[];
+	segments: string[];
+};
 declare namespace getPaths {
 	export { getPathsCached };
 }
@@ -21,9 +24,12 @@ declare namespace getPaths {
  * you need a mutable copy.
  * @param {FileSystem} fileSystem filesystem used as the cache namespace
  * @param {string} path path
- * @returns {GetPathsResult} paths and segments
+ * @returns {{ paths: string[], segments: string[] }} paths and segments
  */
 declare function getPathsCached(
 	fileSystem: FileSystem,
 	path: string,
-): GetPathsResult;
+): {
+	paths: string[];
+	segments: string[];
+};

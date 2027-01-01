@@ -1,5 +1,5 @@
 export { createListedLstat };
-import type { FileSystem, IStats } from "../types.js";
+import type { FileSystem, IStats } from "./fs.js";
 export type LstatCallback = (
 	err: NodeJS.ErrnoException | null,
 	stats?: IStats,

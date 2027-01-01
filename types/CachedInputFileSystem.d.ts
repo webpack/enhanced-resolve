@@ -2,26 +2,26 @@ export = CachedInputFileSystem;
 declare class CachedInputFileSystem {
 	fileSystem: BaseFileSystem;
 	_lstatBackend: CacheBackend | OperationMergerBackend;
-	lstat: import("./types.js").LStat | undefined;
-	lstatSync: import("./types.js").LStatSync | undefined;
+	lstat: import("./util/fs.js").LStat | undefined;
+	lstatSync: import("./util/fs.js").LStatSync | undefined;
 	_statBackend: CacheBackend | OperationMergerBackend;
-	stat: import("./types.js").Stat;
-	statSync: import("./types.js").StatSync;
+	stat: import("./util/fs.js").Stat;
+	statSync: import("./util/fs.js").StatSync;
 	_readdirBackend: CacheBackend | OperationMergerBackend;
-	readdir: import("./types.js").Readdir;
-	readdirSync: import("./types.js").ReaddirSync;
+	readdir: import("./util/fs.js").Readdir;
+	readdirSync: import("./util/fs.js").ReaddirSync;
 	_readFileBackend: CacheBackend | OperationMergerBackend;
-	readFile: import("./types.js").ReadFile;
-	readFileSync: import("./types.js").ReadFileSync;
+	readFile: import("./util/fs.js").ReadFile;
+	readFileSync: import("./util/fs.js").ReadFileSync;
 	_readJsonBackend: CacheBackend | OperationMergerBackend;
-	readJson: import("./types.js").ReadJson | undefined;
-	readJsonSync: import("./types.js").ReadJsonSync | undefined;
+	readJson: import("./util/fs.js").ReadJson | undefined;
+	readJsonSync: import("./util/fs.js").ReadJsonSync | undefined;
 	_readlinkBackend: CacheBackend | OperationMergerBackend;
-	readlink: import("./types.js").Readlink;
-	readlinkSync: import("./types.js").ReadlinkSync;
+	readlink: import("./util/fs.js").Readlink;
+	readlinkSync: import("./util/fs.js").ReadlinkSync;
 	_realpathBackend: CacheBackend | OperationMergerBackend;
-	realpath: import("./types.js").RealPath | undefined;
-	realpathSync: import("./types.js").RealPathSync | undefined;
+	realpath: import("./util/fs.js").RealPath | undefined;
+	realpathSync: import("./util/fs.js").RealPathSync | undefined;
 	/**
 	 * @param {BaseFileSystem} fileSystem file system
 	 * @param {number} duration duration in ms files are cached
@@ -57,7 +57,7 @@ import type {
 	FileSystemCallback,
 	PathLike,
 	PathOrFileDescriptor,
-} from "./types.js";
+} from "./util/fs.js";
 declare class OperationMergerBackend {
 	_provider: Function | undefined;
 	_syncProvider: Function | undefined;

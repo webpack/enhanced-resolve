@@ -1,8 +1,8 @@
 declare const _exports: {
 	new (
-		source: string | import("./types").ResolveStepHook,
+		source: string | import("./ResolverFactory").ResolveStepHook,
 		directories: string | string[],
-		target: string | import("./types").ResolveStepHook,
+		target: string | import("./ResolverFactory").ResolveStepHook,
 	): import("./ModulesInHierarchicalDirectoriesPlugin");
 };
 export = _exports;

@@ -22,5 +22,6 @@ declare class MainFieldPlugin {
 	apply(resolver: Resolver): void;
 }
 import type Resolver from "./Resolver.js";
-import type { JsonObject, MainFieldOptions, ResolveStepHook } from "./types.js";
+import type { JsonObject } from "./util/fs.js";
+import type { MainFieldOptions, ResolveStepHook } from "./ResolverFactory.js";
 declare const NO_MAIN: unique symbol;

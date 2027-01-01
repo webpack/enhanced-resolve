@@ -1,6 +1,6 @@
 export = UseFilePlugin;
 /** @import Resolver from "./Resolver.js" */
-/** @import { ResolveRequest, ResolveStepHook } from "./types.js" */
+/** @import { ResolveRequest, ResolveStepHook } from "./ResolverFactory.js" */
 declare class UseFilePlugin {
 	source: string | ResolveStepHook;
 	filename: string;
@@ -22,4 +22,4 @@ declare class UseFilePlugin {
 	apply(resolver: Resolver): void;
 }
 import type Resolver from "./Resolver.js";
-import type { ResolveStepHook } from "./types.js";
+import type { ResolveStepHook } from "./ResolverFactory.js";

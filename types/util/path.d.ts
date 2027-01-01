@@ -23,6 +23,50 @@ export { isWindowsPath };
 export { join };
 export { normalize };
 export { toPath };
+export type JoinCacheEntry = {
+	/**
+	 * cached join function
+	 */
+	fn: CachedJoin["fn"];
+	/**
+	 * the underlying cache map
+	 */
+	cache: CachedJoin["cache"];
+};
+export type DirnameCacheEntry = {
+	/**
+	 * cached dirname function
+	 */
+	fn: CachedDirname["fn"];
+	/**
+	 * the underlying cache map
+	 */
+	cache: CachedDirname["cache"];
+};
+export type BasenameCacheEntry = {
+	/**
+	 * cached dirname function
+	 */
+	fn: CachedBasename["fn"];
+	/**
+	 * the underlying cache map
+	 */
+	cache: CachedBasename["cache"];
+};
+export type PathCacheFunctions = {
+	/**
+	 * cached join
+	 */
+	join: JoinCacheEntry;
+	/**
+	 * cached dirname
+	 */
+	dirname: DirnameCacheEntry;
+	/**
+	 * cached basename
+	 */
+	basename: BasenameCacheEntry;
+};
 export type PathType = number;
 /** @typedef {number} PathType */
 declare const PathType: Readonly<{

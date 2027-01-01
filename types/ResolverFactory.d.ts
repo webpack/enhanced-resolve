@@ -1,15 +1,255 @@
 export declare var createResolver: (options: UserResolveOptions) => Resolver;
 import Resolver = require("./Resolver");
+import type { AliasOption as AliasOptionEntry } from "./AliasUtils.js";
+import type { FileSystem, JsonObject } from "./util/fs.js";
 import type {
-	AliasOption as AliasOptionEntry,
-	Cache,
-	ExtensionAliasOption,
-	FileSystem,
 	PackageMapOptions,
-	PnpApiImpl as PnpApi,
-	ResolveRequest,
-} from "./types.js";
-import type { PackageMapPackages } from "./util/packageMap.js";
+	PackageMapPackages,
+} from "./util/packageMap.js";
+import type { TsconfigPathsMap } from "./util/tsconfigFiles.js";
+import type { ParsedIdentifier } from "./util/identifier.js";
+import type { AsyncSeriesBailHook, AsyncSeriesHook, SyncHook } from "tapable";
+export type KnownContext = {
+	/**
+	 * environments
+	 */
+	environments?: string[] | undefined;
+	/**
+	 * package id of the importing file in the package map, propagated from a previous result to disambiguate package entries that share a location (`@experimental`, see the `packageMap` option)
+	 */
+	packageId?: string | undefined;
+};
+export type Context = KnownContext & Record<any, any>;
+export type ErrorWithDetail = Error & {
+	details?: string;
+};
+export type ResolveCallback = (
+	err: ErrorWithDetail | null,
+	res?: string | false,
+	req?: ResolveRequest,
+) => void;
+export type BaseResolveRequest = {
+	/**
+	 * path
+	 */
+	path: string | false;
+	/**
+	 * content
+	 */
+	context?: Context | undefined;
+	/**
+	 * description file path
+	 */
+	descriptionFilePath?: string | undefined;
+	/**
+	 * description file root
+	 */
+	descriptionFileRoot?: string | undefined;
+	/**
+	 * description file data
+	 */
+	descriptionFileData?: JsonObject | undefined;
+	/**
+	 * tsconfig paths map
+	 */
+	tsconfigPathsMap?: (TsconfigPathsMap | null | undefined) | undefined;
+	/**
+	 * relative path
+	 */
+	relativePath?: string | undefined;
+	/**
+	 * true when need to ignore symlinks, otherwise false
+	 */
+	ignoreSymlinks?: boolean | undefined;
+	/**
+	 * true when full specified, otherwise false
+	 */
+	fullySpecified?: boolean | undefined;
+	/**
+	 * package id the request was resolved to in the package map, to be propagated to resolutions made from the resulting file (`@experimental`, see the `packageMap` option)
+	 */
+	packageId?: string | undefined;
+	/**
+	 * inner request for internal usage
+	 */
+	__innerRequest?: string | undefined;
+	/**
+	 * inner request for internal usage
+	 */
+	__innerRequest_request?: string | undefined;
+	/**
+	 * inner relative path for internal usage
+	 */
+	__innerRequest_relativePath?: string | undefined;
+	/**
+	 * internal: shared marker `RestrictionsPlugin` flips when it filters out an existing target, letting `ExportsFieldPlugin` fall back instead of erroring
+	 */
+	__restrictionsMarker?:
+		| {
+				blocked: boolean;
+		  }
+		| undefined;
+};
+export type ResolveRequest = BaseResolveRequest & Partial<ParsedIdentifier>;
+export type WriteOnlySet<T> = {
+	add: (item: T) => void;
+};
+export type ResolveContextYield = (request: ResolveRequest) => void;
+export type ResolveContext = {
+	/**
+	 * directories that was found on file system
+	 */
+	contextDependencies?: WriteOnlySet<string> | undefined;
+	/**
+	 * files that was found on file system
+	 */
+	fileDependencies?: WriteOnlySet<string> | undefined;
+	/**
+	 * dependencies that was not found on file system
+	 */
+	missingDependencies?: WriteOnlySet<string> | undefined;
+	/**
+	 * tip of the resolver call stack (a singly-linked list with Set-like API). For instance, `resolve → parsedResolve → describedResolve`. Accepts a legacy `Set<string>` for back-compat with older callers; it is normalized internally without a hot-path branch.
+	 */
+	stack?:
+		(ReturnType<typeof Resolver.createStackEntry> | Set<string>) | undefined;
+	/**
+	 * log function
+	 */
+	log?: ((str: string) => void) | undefined;
+	/**
+	 * yield result, if provided plugins can return several results
+	 */
+	yield?: ResolveContextYield | undefined;
+};
+export type ResolveStepHook = AsyncSeriesBailHook<
+	[ResolveRequest, ResolveContext],
+	ResolveRequest | null
+>;
+export type KnownHooks = {
+	/**
+	 * resolve step hook
+	 */
+	resolveStep: SyncHook<[ResolveStepHook, ResolveRequest], void>;
+	/**
+	 * no resolve hook
+	 */
+	noResolve: SyncHook<[ResolveRequest, Error]>;
+	/**
+	 * resolve hook
+	 */
+	resolve: ResolveStepHook;
+	/**
+	 * result hook
+	 */
+	result: AsyncSeriesHook<[ResolveRequest, ResolveContext]>;
+};
+export type EnsuredHooks = {
+	[key: string]: ResolveStepHook;
+};
+export type ResolveFunctionAsync = {
+	(
+		context: Context,
+		parent: string | URL,
+		specifier: string | URL,
+		resolveContext: ResolveContext,
+		callback: ResolveCallback,
+	): void;
+	(
+		context: Context,
+		parent: string | URL,
+		specifier: string | URL,
+		callback: ResolveCallback,
+	): void;
+	(
+		parent: string | URL,
+		specifier: string | URL,
+		resolveContext: ResolveContext,
+		callback: ResolveCallback,
+	): void;
+	(
+		parent: string | URL,
+		specifier: string | URL,
+		callback: ResolveCallback,
+	): void;
+};
+export type ResolveFunction = {
+	(
+		context: Context,
+		parent: string | URL,
+		specifier: string | URL,
+		resolveContext?: ResolveContext,
+	): string | false;
+	(
+		parent: string | URL,
+		specifier: string | URL,
+		resolveContext?: ResolveContext,
+	): string | false;
+};
+export type ResolveFunctionPromise = {
+	(
+		context: Context,
+		parent: string | URL,
+		specifier: string | URL,
+		resolveContext?: ResolveContext,
+	): Promise<string | false>;
+	(
+		parent: string | URL,
+		specifier: string | URL,
+		resolveContext?: ResolveContext,
+	): Promise<string | false>;
+};
+export type ResolveOptionsOptionalFS = Omit<UserResolveOptions, "fileSystem"> &
+	Partial<Pick<UserResolveOptions, "fileSystem">>;
+export type MainFieldOptions = {
+	name: string | string[];
+	forceRelative: boolean;
+};
+export type MainFieldParent = {
+	root: string;
+	data: JsonObject;
+	next: MainFieldParent | undefined;
+};
+export type PathRestriction = {
+	/**
+	 * type of the restriction
+	 */
+	type: "path";
+	/**
+	 * normalized path the request has to be inside of
+	 */
+	rule: string;
+};
+export type RegExpRestriction = {
+	/**
+	 * type of the restriction
+	 */
+	type: "regexp";
+	/**
+	 * pattern the request has to match
+	 */
+	rule: RegExp;
+};
+export type Restriction = PathRestriction | RegExpRestriction;
+export type ExtensionAliasOption = {
+	alias: string | string[];
+	extension: string;
+};
+export type Cache = {
+	[k: string]: undefined | ResolveRequest | ResolveRequest[];
+};
+export type PnpApiImpl = {
+	/**
+	 * resolve to unqualified
+	 */
+	resolveToUnqualified: (
+		packageName: string,
+		issuer: string,
+		options: {
+			considerBuiltins: boolean;
+		},
+	) => string | null;
+};
 export type AliasOptionNewRequest = string | string[] | false;
 export type AliasOptions = {
 	[k: string]: AliasOptionNewRequest;
@@ -172,7 +412,7 @@ export type UserResolveOptions = {
 	/**
 	 * A PnP API that should be used - null is "never", undefined is "auto"
 	 */
-	pnpApi?: (PnpApi | null) | undefined;
+	pnpApi?: (PnpApiImpl | null) | undefined;
 	/**
 	 * A list of root paths, each an absolute path or a `file:` URL
 	 */
@@ -301,7 +541,7 @@ export type ResolveOptions = {
 	/**
 	 * pnp API
 	 */
-	pnpApi: PnpApi | null;
+	pnpApi: PnpApiImpl | null;
 	/**
 	 * roots
 	 */

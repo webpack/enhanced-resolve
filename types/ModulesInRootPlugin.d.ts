@@ -1,6 +1,6 @@
 export = ModulesInRootPlugin;
 /** @import Resolver from "./Resolver.js" */
-/** @import { ResolveRequest, ResolveStepHook } from "./types.js" */
+/** @import { ResolveRequest, ResolveStepHook } from "./ResolverFactory.js" */
 declare class ModulesInRootPlugin {
 	source: string | ResolveStepHook;
 	path: string;
@@ -22,4 +22,4 @@ declare class ModulesInRootPlugin {
 	apply(resolver: Resolver): void;
 }
 import type Resolver from "./Resolver.js";
-import type { ResolveStepHook } from "./types.js";
+import type { ResolveStepHook } from "./ResolverFactory.js";

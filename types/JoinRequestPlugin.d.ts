@@ -1,6 +1,6 @@
 export = JoinRequestPlugin;
 /** @import Resolver from "./Resolver.js" */
-/** @import { ResolveRequest, ResolveStepHook } from "./types.js" */
+/** @import { ResolveRequest, ResolveStepHook } from "./ResolverFactory.js" */
 declare class JoinRequestPlugin {
 	source: string | ResolveStepHook;
 	target: string | ResolveStepHook;
@@ -19,4 +19,4 @@ declare class JoinRequestPlugin {
 	apply(resolver: Resolver): void;
 }
 import type Resolver from "./Resolver.js";
-import type { ResolveStepHook } from "./types.js";
+import type { ResolveStepHook } from "./ResolverFactory.js";
