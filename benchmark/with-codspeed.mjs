@@ -21,16 +21,21 @@
  *                  instruction counts. InstrumentHooks.startBenchmark /
  *                  stopBenchmark are identical — the runner decides what to
  *                  sample between them.
- *   "walltime"   — left untouched; tinybench's built-in timing is used
+ *   "walltime"   — tinybench does the timing, its samples are written where
+ *                  CodSpeed's runner expects them
  */
 
 import path from "path";
 import { fileURLToPath } from "url";
 import {
 	InstrumentHooks,
+	calculateQuantiles,
 	getCodspeedRunnerMode,
+	msToNs,
 	setupCore,
 	teardownCore,
+	wrapWithRootFrame,
+	writeWalltimeResults,
 } from "@codspeed/core";
 
 /** @import { Bench, Task } from "tinybench" */
@@ -88,16 +93,54 @@ function getOrCreateMeta(bench) {
 }
 
 /**
- * Wrap a tinybench Bench so that CodSpeed simulation mode instruments each
- * task. In "disabled" and "walltime" modes the bench is returned as-is.
+ * @param {Task} task finished task
+ * @param {string} uri its CodSpeed URI
+ * @param {Bench} bench bench
+ * @returns {import("@codspeed/core").Benchmark} what CodSpeed expects
+ */
+function toWalltimeResult(task, uri, bench) {
+	const { error, latency, totalTime } = task.result;
+	if (error) throw error;
+	const sortedTimesNs = latency.samples.map(msToNs).sort((a, b) => a - b);
+	const meanNs = msToNs(latency.mean);
+	const stdevNs = msToNs(latency.sd);
+	/* eslint-disable camelcase */
+	return {
+		name: task.name,
+		uri,
+		config: {
+			max_rounds: bench.iterations,
+			max_time_ns: msToNs(bench.time),
+			min_round_time_ns: null,
+			warmup_time_ns: msToNs(bench.warmupTime),
+		},
+		stats: {
+			min_ns: sortedTimesNs[0],
+			max_ns: sortedTimesNs[sortedTimesNs.length - 1],
+			mean_ns: meanNs,
+			stdev_ns: stdevNs,
+			...calculateQuantiles({ sortedTimesNs, stdevNs, meanNs }),
+			rounds: sortedTimesNs.length,
+			total_time: totalTime / 1000,
+			iter_per_round: 1,
+			warmup_iters: bench.warmupIterations,
+		},
+	};
+	/* eslint-enable camelcase */
+}
+
+/**
+ * Wrap a tinybench Bench so that its results reach CodSpeed, measured the way
+ * the mode asks for. In "disabled" mode the bench is returned as-is.
  * @param {Bench} bench bench
  * @returns {Bench} modified bench
  */
 export function withCodSpeed(bench) {
 	const mode = getCodspeedRunnerMode();
-	if (mode === "disabled" || mode === "walltime") return bench;
+	if (mode === "disabled") return bench;
 
-	// --- instrumented mode (simulation or memory) ---
+	// Its results are made of the samples, which tinybench drops by default
+	if (mode === "walltime") bench.retainSamples = true;
 
 	const meta = getOrCreateMeta(bench);
 	const rawAdd = bench.add.bind(bench);
@@ -106,7 +149,7 @@ export function withCodSpeed(bench) {
 		const callingFile = getCallingFile();
 		const uri = `${callingFile}::${name}`;
 		meta.set(name, { uri, fn, opts });
-		return rawAdd(name, fn, opts);
+		return rawAdd(name, mode === "walltime" ? wrapWithRootFrame(fn) : fn, opts);
 	};
 
 	const setup = () => {
@@ -119,6 +162,27 @@ export function withCodSpeed(bench) {
 		console.log(`[CodSpeed] Done running ${bench.tasks.length} benches.`);
 		return bench.tasks;
 	};
+
+	if (mode === "walltime") {
+		bench.run = async () => {
+			setup();
+			const results = [];
+			for (const task of bench.tasks) {
+				const { uri } = /** @type {TaskMeta} */ (meta.get(task.name));
+				await task.warmup();
+				InstrumentHooks.startBenchmark();
+				await task.run();
+				InstrumentHooks.stopBenchmark();
+				InstrumentHooks.setExecutedBenchmark(process.pid, uri);
+				results.push(toWalltimeResult(task, uri, bench));
+			}
+			writeWalltimeResults(results);
+			return teardown();
+		};
+		return bench;
+	}
+
+	// --- instrumented mode (simulation or memory) ---
 
 	/**
 	 * @param {Fn} fn fn
