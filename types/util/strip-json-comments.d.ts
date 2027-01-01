@@ -2,7 +2,7 @@ export = stripJsonComments;
 /**
  * Strip comments from JSON string
  * @param {string} jsonString JSON string with potential comments
- * @param {{ whitespace?: boolean, trailingCommas?: boolean }} options Options
+ * @param {{ whitespace?: boolean | undefined, trailingCommas?: boolean | undefined }} options Options
  * @returns {string} JSON string without comments
  */
 declare function stripJsonComments(
@@ -11,7 +11,7 @@ declare function stripJsonComments(
 		whitespace,
 		trailingCommas,
 	}?: {
-		whitespace?: boolean;
-		trailingCommas?: boolean;
+		whitespace?: boolean | undefined;
+		trailingCommas?: boolean | undefined;
 	},
 ): string;
