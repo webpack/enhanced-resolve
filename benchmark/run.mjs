@@ -54,7 +54,6 @@ const bench = withCodSpeed(
 		// Real time varies, so it needs more samples, always the same number
 		...(isWalltime && {
 			iterations: 40,
-			retainSamples: true,
 			time: 0,
 			warmupIterations: 5,
 			warmupTime: 0,

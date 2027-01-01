@@ -139,6 +139,9 @@ export function withCodSpeed(bench) {
 	const mode = getCodspeedRunnerMode();
 	if (mode === "disabled") return bench;
 
+	// Its results are made of the samples, which tinybench drops by default
+	if (mode === "walltime") bench.retainSamples = true;
+
 	const meta = getOrCreateMeta(bench);
 	const rawAdd = bench.add.bind(bench);
 
