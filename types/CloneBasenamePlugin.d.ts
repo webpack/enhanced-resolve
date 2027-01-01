@@ -1,5 +1,6 @@
 export = CloneBasenamePlugin;
-/** @import { default as Resolver, ResolveRequest, ResolveStepHook } from "./Resolver.js" */
+/** @import Resolver from "./Resolver.js" */
+/** @import { ResolveRequest, ResolveStepHook } from "./types.js" */
 declare class CloneBasenamePlugin {
 	source: string | ResolveStepHook;
 	target: string | ResolveStepHook;
@@ -17,4 +18,5 @@ declare class CloneBasenamePlugin {
 	 */
 	apply(resolver: Resolver): void;
 }
-import type { default as Resolver, ResolveStepHook } from "./Resolver.js";
+import type Resolver from "./Resolver.js";
+import type { ResolveStepHook } from "./types.js";

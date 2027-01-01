@@ -1,12 +1,6 @@
 export = memoize;
-declare namespace memoize {
-	export { FunctionReturning };
-}
-type FunctionReturning<T> = () => T;
-/**
- * @template T
- * @typedef {() => T} FunctionReturning
- */
+import type { FunctionReturning } from "../types.js";
+/** @import { FunctionReturning } from "../types.js" */
 /**
  * @template T
  * @param {FunctionReturning<T>} fn memorized function

@@ -1,7 +1,4 @@
 export = AliasPlugin;
-declare namespace AliasPlugin {
-	export { Alias, AliasOption };
-}
 /**
  * When `alias` is given as an array, the targets are tried in priority
  * order and the first matching one wins. Tried-and-failed higher-priority
@@ -37,10 +34,5 @@ declare class AliasPlugin {
 	 */
 	apply(resolver: Resolver): void;
 }
-import type { default as Resolver, ResolveStepHook } from "./Resolver.js";
-type Alias = string | string[] | false;
-type AliasOption = {
-	alias: Alias;
-	name: string;
-	onlyModule?: boolean;
-};
+import type Resolver from "./Resolver.js";
+import type { AliasOption, ResolveStepHook } from "./types.js";

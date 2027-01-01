@@ -1,9 +1,6 @@
 export = ExtensionAliasPlugin;
-declare namespace ExtensionAliasPlugin {
-	export { ExtensionAliasOption };
-}
-/** @import { default as Resolver, ResolveRequest, ResolveStepHook } from "./Resolver.js" */
-/** @typedef {{ alias: string | string[], extension: string }} ExtensionAliasOption */
+/** @import Resolver from "./Resolver.js" */
+/** @import { ExtensionAliasOption, ResolveRequest, ResolveStepHook } from "./types.js" */
 declare class ExtensionAliasPlugin {
 	source: string | ResolveStepHook;
 	options: ExtensionAliasOption;
@@ -24,8 +21,5 @@ declare class ExtensionAliasPlugin {
 	 */
 	apply(resolver: Resolver): void;
 }
-import type { default as Resolver, ResolveStepHook } from "./Resolver.js";
-type ExtensionAliasOption = {
-	alias: string | string[];
-	extension: string;
-};
+import type Resolver from "./Resolver.js";
+import type { ExtensionAliasOption, ResolveStepHook } from "./types.js";

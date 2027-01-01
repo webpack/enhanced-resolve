@@ -2,12 +2,8 @@ export { cachedCdUp };
 export { cdUp };
 export { getField };
 export { loadDescriptionFile };
-import type {
-	default as Resolver,
-	JsonObject,
-	JsonValue,
-	ResolveContext,
-} from "./Resolver.js";
+import type { JsonObject, JsonValue, ResolveContext } from "./types.js";
+import type Resolver from "./Resolver.js";
 export type DescriptionFileInfo = {
 	/**
 	 * content

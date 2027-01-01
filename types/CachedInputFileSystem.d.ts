@@ -1,36 +1,27 @@
 export = CachedInputFileSystem;
-declare namespace CachedInputFileSystem {
-	export {
-		BaseFileSystem,
-		FileSystemCallback,
-		EXPECTED_FUNCTION,
-		EXPECTED_ANY,
-		Provide,
-	};
-}
 declare class CachedInputFileSystem {
 	fileSystem: BaseFileSystem;
 	_lstatBackend: CacheBackend | OperationMergerBackend;
-	lstat: import("./Resolver.js").LStat | undefined;
-	lstatSync: import("./Resolver.js").LStatSync | undefined;
+	lstat: import("./types.js").LStat | undefined;
+	lstatSync: import("./types.js").LStatSync | undefined;
 	_statBackend: CacheBackend | OperationMergerBackend;
-	stat: import("./Resolver.js").Stat;
-	statSync: import("./Resolver.js").StatSync;
+	stat: import("./types.js").Stat;
+	statSync: import("./types.js").StatSync;
 	_readdirBackend: CacheBackend | OperationMergerBackend;
-	readdir: import("./Resolver.js").Readdir;
-	readdirSync: import("./Resolver.js").ReaddirSync;
+	readdir: import("./types.js").Readdir;
+	readdirSync: import("./types.js").ReaddirSync;
 	_readFileBackend: CacheBackend | OperationMergerBackend;
-	readFile: import("./Resolver.js").ReadFile;
-	readFileSync: import("./Resolver.js").ReadFileSync;
+	readFile: import("./types.js").ReadFile;
+	readFileSync: import("./types.js").ReadFileSync;
 	_readJsonBackend: CacheBackend | OperationMergerBackend;
-	readJson: import("./Resolver.js").ReadJson | undefined;
-	readJsonSync: import("./Resolver.js").ReadJsonSync | undefined;
+	readJson: import("./types.js").ReadJson | undefined;
+	readJsonSync: import("./types.js").ReadJsonSync | undefined;
 	_readlinkBackend: CacheBackend | OperationMergerBackend;
-	readlink: import("./Resolver.js").Readlink;
-	readlinkSync: import("./Resolver.js").ReadlinkSync;
+	readlink: import("./types.js").Readlink;
+	readlinkSync: import("./types.js").ReadlinkSync;
 	_realpathBackend: CacheBackend | OperationMergerBackend;
-	realpath: import("./Resolver.js").RealPath | undefined;
-	realpathSync: import("./Resolver.js").RealPathSync | undefined;
+	realpath: import("./types.js").RealPath | undefined;
+	realpathSync: import("./types.js").RealPathSync | undefined;
 	/**
 	 * @param {BaseFileSystem} fileSystem file system
 	 * @param {number} duration duration in ms files are cached
@@ -60,15 +51,13 @@ declare class CachedInputFileSystem {
 	): void;
 }
 import type {
-	FileSystem,
+	BaseFileSystem,
+	EXPECTED_ANY,
+	EXPECTED_FUNCTION,
+	FileSystemCallback,
 	PathLike,
 	PathOrFileDescriptor,
-	SyncFileSystem,
-} from "./Resolver.js";
-type BaseFileSystem = FileSystem & SyncFileSystem;
-type FileSystemCallback<T> = import("./Resolver").FileSystemCallback<T>;
-type EXPECTED_FUNCTION = Function;
-type EXPECTED_ANY = any;
+} from "./types.js";
 declare class OperationMergerBackend {
 	_provider: Function | undefined;
 	_syncProvider: Function | undefined;
@@ -103,18 +92,6 @@ declare class OperationMergerBackend {
 declare const STORAGE_MODE_IDLE = 0;
 declare const STORAGE_MODE_SYNC = 1;
 declare const STORAGE_MODE_ASYNC = 2;
-type Provide = (
-	path: PathLike | PathOrFileDescriptor,
-	options: EXPECTED_ANY,
-	callback: FileSystemCallback<EXPECTED_ANY>,
-) => void;
-/**
- * @callback Provide
- * @param {PathLike | PathOrFileDescriptor} path path
- * @param {EXPECTED_ANY} options options
- * @param {FileSystemCallback<EXPECTED_ANY>} callback callback
- * @returns {void}
- */
 declare class CacheBackend {
 	_duration: number;
 	_provider: Function | undefined;

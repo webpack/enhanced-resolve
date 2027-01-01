@@ -1,5 +1,6 @@
 export = ExportsFieldPlugin;
-/** @import { default as Resolver, JsonObject, ResolveRequest, ResolveStepHook } from "./Resolver.js" */
+/** @import Resolver from "./Resolver.js" */
+/** @import { JsonObject, ResolveRequest, ResolveStepHook } from "./types.js" */
 /** @import { ExportsField, FieldProcessor } from "./util/entrypoints.js" */
 declare class ExportsFieldPlugin {
 	source: string | ResolveStepHook;
@@ -29,9 +30,6 @@ declare class ExportsFieldPlugin {
 	 */
 	apply(resolver: Resolver): void;
 }
-import type {
-	default as Resolver,
-	JsonObject,
-	ResolveStepHook,
-} from "./Resolver.js";
+import type Resolver from "./Resolver.js";
+import type { JsonObject, ResolveStepHook } from "./types.js";
 import type { FieldProcessor } from "./util/entrypoints.js";

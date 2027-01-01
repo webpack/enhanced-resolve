@@ -1,11 +1,11 @@
 export { aliasResolveHandler };
 export { compileAliasOptions };
+import type Resolver from "./Resolver.js";
 import type {
-	default as Resolver,
-	ResolveRequest,
 	ResolveContext,
+	ResolveRequest,
 	ResolveStepHook,
-} from "./Resolver.js";
+} from "./types.js";
 export type Alias = string | string[] | false;
 export type AliasOption = {
 	alias: Alias;

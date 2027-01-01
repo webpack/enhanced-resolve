@@ -1,5 +1,6 @@
 export = FileExistsPlugin;
-/** @import { default as Resolver, IStats, ResolveStepHook } from "./Resolver.js" */
+/** @import Resolver from "./Resolver.js" */
+/** @import { IStats, ResolveStepHook } from "./types.js" */
 declare class FileExistsPlugin {
 	source: string | ResolveStepHook;
 	target: string | ResolveStepHook;
@@ -17,4 +18,5 @@ declare class FileExistsPlugin {
 	 */
 	apply(resolver: Resolver): void;
 }
-import type { default as Resolver, ResolveStepHook } from "./Resolver.js";
+import type Resolver from "./Resolver.js";
+import type { ResolveStepHook } from "./types.js";

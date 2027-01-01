@@ -1,12 +1,6 @@
 export = PnpPlugin;
-declare namespace PnpPlugin {
-	export { PnpApiImpl };
-}
-/** @import { default as Resolver, ResolveStepHook, ResolveRequest } from "./Resolver.js" */
-/**
- * @typedef {object} PnpApiImpl
- * @property {(packageName: string, issuer: string, options: { considerBuiltins: boolean }) => string | null} resolveToUnqualified resolve to unqualified
- */
+/** @import Resolver from "./Resolver.js" */
+/** @import { PnpApiImpl, ResolveRequest, ResolveStepHook } from "./types.js" */
 declare class PnpPlugin {
 	source: string | ResolveStepHook;
 	pnpApi: PnpApiImpl;
@@ -30,16 +24,5 @@ declare class PnpPlugin {
 	 */
 	apply(resolver: Resolver): void;
 }
-import type { default as Resolver, ResolveStepHook } from "./Resolver.js";
-type PnpApiImpl = {
-	/**
-	 * resolve to unqualified
-	 */
-	resolveToUnqualified: (
-		packageName: string,
-		issuer: string,
-		options: {
-			considerBuiltins: boolean;
-		},
-	) => string | null;
-};
+import type Resolver from "./Resolver.js";
+import type { PnpApiImpl, ResolveStepHook } from "./types.js";

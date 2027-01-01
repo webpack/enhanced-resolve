@@ -17,106 +17,17 @@ declare const _exports: ResolveFunctionAsync & {
 	readonly TsconfigPathsPlugin: typeof import("./TsconfigPathsPlugin");
 	readonly forEachBail: <T, Z>(
 		array: T[],
-		iterator: import("./forEachBail").Iterator<T, Z>,
+		iterator: import("./types.js").Iterator<T, Z>,
 		callback: (err?: null | Error, result?: null | Z, i?: number) => void,
 	) => void;
 };
 export = _exports;
-declare namespace _exports {
-	export {
-		CachedInputFileSystem,
-		BaseFileSystem,
-		CloneBasenamePlugin,
-		LogInfoPlugin,
-		PnpApi,
-		Resolver,
-		Context,
-		FileSystem,
-		ResolveCallback,
-		ResolveContext,
-		ResolveRequest,
-		SyncFileSystem,
-		Plugin,
-		ResolveOptions,
-		TsconfigPathsPlugin,
-		UnsafeCache,
-		ResolveFunctionAsync,
-		ResolveFunction,
-		ResolveFunctionPromise,
-		ResolveOptionsOptionalFS,
-	};
-}
-type CachedInputFileSystem = import("./CachedInputFileSystem");
-type BaseFileSystem = import("./CachedInputFileSystem").BaseFileSystem;
-type CloneBasenamePlugin = import("./CloneBasenamePlugin");
-type LogInfoPlugin = import("./LogInfoPlugin");
-type PnpApi = import("./PnpPlugin").PnpApiImpl;
-type Resolver = import("./Resolver");
-type Context = import("./Resolver").Context;
-type FileSystem = import("./Resolver").FileSystem;
-type ResolveCallback = import("./Resolver").ResolveCallback;
-type ResolveContext = import("./Resolver").ResolveContext;
-type ResolveRequest = import("./Resolver").ResolveRequest;
-type SyncFileSystem = import("./Resolver").SyncFileSystem;
-type Plugin = import("./ResolverFactory").Plugin;
-type ResolveOptions = import("./ResolverFactory").UserResolveOptions;
-type TsconfigPathsPlugin = import("./TsconfigPathsPlugin");
-type UnsafeCache = import("./UnsafeCachePlugin").Cache;
-type ResolveFunctionAsync = {
-	(
-		context: Context,
-		parent: string | URL,
-		specifier: string | URL,
-		resolveContext: ResolveContext,
-		callback: ResolveCallback,
-	): void;
-	(
-		context: Context,
-		parent: string | URL,
-		specifier: string | URL,
-		callback: ResolveCallback,
-	): void;
-	(
-		parent: string | URL,
-		specifier: string | URL,
-		resolveContext: ResolveContext,
-		callback: ResolveCallback,
-	): void;
-	(
-		parent: string | URL,
-		specifier: string | URL,
-		callback: ResolveCallback,
-	): void;
-};
-type ResolveFunction = {
-	(
-		context: Context,
-		parent: string | URL,
-		specifier: string | URL,
-		resolveContext?: ResolveContext,
-	): string | false;
-	(
-		parent: string | URL,
-		specifier: string | URL,
-		resolveContext?: ResolveContext,
-	): string | false;
-};
-type ResolveFunctionPromise = {
-	(
-		context: Context,
-		parent: string | URL,
-		specifier: string | URL,
-		resolveContext?: ResolveContext,
-	): Promise<string | false>;
-	(
-		parent: string | URL,
-		specifier: string | URL,
-		resolveContext?: ResolveContext,
-	): Promise<string | false>;
-};
-type ResolveOptionsOptionalFS = Omit<ResolveOptions, "fileSystem"> &
-	Partial<Pick<ResolveOptions, "fileSystem">>;
-/** @typedef {Omit<ResolveOptions, "fileSystem"> & Partial<Pick<ResolveOptions, "fileSystem">>} ResolveOptionsOptionalFS */
+import type {
+	ResolveFunction,
+	ResolveFunctionAsync,
+	ResolveFunctionPromise,
+	ResolveOptionsOptionalFS,
+} from "./types.js";
 /**
  * @param {ResolveOptionsOptionalFS} options Resolver options
  * @returns {ResolveFunctionAsync} Resolver function

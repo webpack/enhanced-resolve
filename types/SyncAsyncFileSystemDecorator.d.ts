@@ -1,36 +1,21 @@
 export = SyncAsyncFileSystemDecorator;
-declare namespace SyncAsyncFileSystemDecorator {
-	export {
-		SyncOrAsyncFunction,
-		ResultOfSyncOrAsyncFunction,
-		ReadFileSyncOptions,
-	};
-}
-import type { SyncFileSystem, ObjectEncodingOptions } from "./Resolver.js";
-type SyncOrAsyncFunction = Function;
-type ResultOfSyncOrAsyncFunction = any;
-type ReadFileSyncOptions =
-	| (ObjectEncodingOptions & {
-			flag?: string | undefined;
-	  })
-	| BufferEncoding
-	| null;
+import type { SyncFileSystem } from "./types.js";
 declare class SyncAsyncFileSystemDecorator {
 	fs: SyncFileSystem;
-	lstat: import("./Resolver.js").LStat | undefined;
-	lstatSync: import("./Resolver.js").LStatSync | undefined;
-	stat: import("./Resolver.js").Stat;
-	statSync: import("./Resolver.js").StatSync;
-	readdir: import("./Resolver.js").Readdir;
-	readdirSync: import("./Resolver.js").ReaddirSync;
-	readFile: import("./Resolver.js").ReadFile;
-	readFileSync: import("./Resolver.js").ReadFileSync;
-	readlink: import("./Resolver.js").Readlink;
-	readlinkSync: import("./Resolver.js").ReadlinkSync;
-	readJson: import("./Resolver.js").ReadJson | undefined;
-	readJsonSync: import("./Resolver.js").ReadJsonSync | undefined;
-	realpath: import("./Resolver.js").RealPath | undefined;
-	realpathSync: import("./Resolver.js").RealPathSync | undefined;
+	lstat: import("./types.js").LStat | undefined;
+	lstatSync: import("./types.js").LStatSync | undefined;
+	stat: import("./types.js").Stat;
+	statSync: import("./types.js").StatSync;
+	readdir: import("./types.js").Readdir;
+	readdirSync: import("./types.js").ReaddirSync;
+	readFile: import("./types.js").ReadFile;
+	readFileSync: import("./types.js").ReadFileSync;
+	readlink: import("./types.js").Readlink;
+	readlinkSync: import("./types.js").ReadlinkSync;
+	readJson: import("./types.js").ReadJson | undefined;
+	readJsonSync: import("./types.js").ReadJsonSync | undefined;
+	realpath: import("./types.js").RealPath | undefined;
+	realpathSync: import("./types.js").RealPathSync | undefined;
 	/**
 	 * @param {SyncFileSystem} fs file system implementation
 	 */

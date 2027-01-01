@@ -1,5 +1,6 @@
 export = ConditionalPlugin;
-/** @import { default as Resolver, ResolveRequest, ResolveStepHook } from "./Resolver.js" */
+/** @import Resolver from "./Resolver.js" */
+/** @import { ResolveRequest, ResolveStepHook } from "./types.js" */
 declare class ConditionalPlugin {
 	source: string | ResolveStepHook;
 	test: Partial<ResolveRequest>;
@@ -26,8 +27,5 @@ declare class ConditionalPlugin {
 	 */
 	apply(resolver: Resolver): void;
 }
-import type {
-	default as Resolver,
-	ResolveRequest,
-	ResolveStepHook,
-} from "./Resolver.js";
+import type Resolver from "./Resolver.js";
+import type { ResolveRequest, ResolveStepHook } from "./types.js";

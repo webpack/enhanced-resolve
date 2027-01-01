@@ -1,7 +1,4 @@
 export = MainFieldPlugin;
-declare namespace MainFieldPlugin {
-	export { MainFieldOptions, MainFieldParent, MainFieldRequest };
-}
 declare class MainFieldPlugin {
 	source: string | ResolveStepHook;
 	options: MainFieldOptions;
@@ -24,27 +21,6 @@ declare class MainFieldPlugin {
 	 */
 	apply(resolver: Resolver): void;
 }
-import type {
-	default as Resolver,
-	JsonObject,
-	ResolveRequest,
-	ResolveStepHook,
-} from "./Resolver.js";
-type MainFieldOptions = {
-	name: string | string[];
-	forceRelative: boolean;
-};
-/** @import { default as Resolver, JsonObject, ResolveRequest, ResolveStepHook, WriteOnlySet } from "./Resolver.js" */
-/** @typedef {{ name: string | string[], forceRelative: boolean }} MainFieldOptions */
-declare const alreadyTriedMainField: unique symbol;
-declare const mainFieldParents: unique symbol;
-type MainFieldParent = {
-	root: string;
-	data: JsonObject;
-	next: MainFieldParent | undefined;
-};
-type MainFieldRequest = ResolveRequest & {
-	[alreadyTriedMainField]?: string;
-	[mainFieldParents]?: MainFieldParent;
-};
+import type Resolver from "./Resolver.js";
+import type { JsonObject, MainFieldOptions, ResolveStepHook } from "./types.js";
 declare const NO_MAIN: unique symbol;

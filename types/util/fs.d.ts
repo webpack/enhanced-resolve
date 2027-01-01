@@ -1,6 +1,6 @@
 export { decodeText };
 export { readJson };
-import type { FileSystem, JsonObject } from "../Resolver.js";
+import type { FileSystem, JsonObject } from "../types.js";
 export type ReadJsonOptions = {
 	/**
 	 * Whether to strip JSONC comments

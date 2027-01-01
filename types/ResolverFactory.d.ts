@@ -1,12 +1,15 @@
 export declare var createResolver: (options: UserResolveOptions) => Resolver;
 import Resolver = require("./Resolver");
-import type { AliasOption as AliasOptionEntry } from "./AliasPlugin.js";
-import type { ExtensionAliasOption } from "./ExtensionAliasPlugin.js";
-import type { PackageMapOptions } from "./PackageMapPlugin.js";
+import type {
+	AliasOption as AliasOptionEntry,
+	Cache,
+	ExtensionAliasOption,
+	FileSystem,
+	PackageMapOptions,
+	PnpApiImpl as PnpApi,
+	ResolveRequest,
+} from "./types.js";
 import type { PackageMapPackages } from "./util/packageMap.js";
-import type { PnpApiImpl as PnpApi } from "./PnpPlugin.js";
-import type { FileSystem, ResolveRequest } from "./Resolver.js";
-import type { Cache } from "./UnsafeCachePlugin.js";
 export type AliasOptionNewRequest = string | string[] | false;
 export type AliasOptions = {
 	[k: string]: AliasOptionNewRequest;

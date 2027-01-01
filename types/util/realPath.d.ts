@@ -1,5 +1,6 @@
 export = realPath;
-import type { default as Resolver, WriteOnlySet } from "../Resolver.js";
+import type Resolver from "../Resolver.js";
+import type { WriteOnlySet } from "../types.js";
 /**
  * Resolve every symlink in an absolute path one segment at a time, so a `..`
  * leaves the real directory. Node's JS `fs.realpath` can loop on such links.

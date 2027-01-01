@@ -1,5 +1,6 @@
 export = AppendPlugin;
-/** @import { default as Resolver, ResolveRequest, ResolveStepHook } from "./Resolver.js" */
+/** @import Resolver from "./Resolver.js" */
+/** @import { ResolveRequest, ResolveStepHook } from "./types.js" */
 declare class AppendPlugin {
 	source: string | ResolveStepHook;
 	appending: string;
@@ -20,4 +21,5 @@ declare class AppendPlugin {
 	 */
 	apply(resolver: Resolver): void;
 }
-import type { default as Resolver, ResolveStepHook } from "./Resolver.js";
+import type Resolver from "./Resolver.js";
+import type { ResolveStepHook } from "./types.js";

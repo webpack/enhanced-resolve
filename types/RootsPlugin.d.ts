@@ -1,6 +1,8 @@
 export = RootsPlugin;
-import type { default as Resolver, ResolveStepHook } from "./Resolver.js";
-/** @import { default as Resolver, ResolveRequest, ResolveStepHook } from "./Resolver.js" */
+import type Resolver from "./Resolver.js";
+import type { ResolveStepHook } from "./types.js";
+/** @import Resolver from "./Resolver.js" */
+/** @import { ResolveRequest, ResolveStepHook } from "./types.js" */
 declare class RootsPlugin {
 	roots: string[];
 	source: string | ResolveStepHook;

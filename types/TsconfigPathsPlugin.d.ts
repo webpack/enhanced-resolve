@@ -1,13 +1,4 @@
 export = TsconfigPathsPlugin;
-declare namespace TsconfigPathsPlugin {
-	export {
-		TsconfigCompilerOptions,
-		TsconfigReference,
-		Tsconfig,
-		ReferencedProject,
-		BuildInputs,
-	};
-}
 declare class TsconfigPathsPlugin {
 	/** @type {boolean} */
 	useIssuer: boolean;
@@ -22,7 +13,7 @@ declare class TsconfigPathsPlugin {
 	/**
 	 * Paths maps by the parsed tsconfig.json they were built from; a cached
 	 * file system hands back the same object until the file changes.
-	 * @type {WeakMap<JsonObject, { configPath: string, map: TsconfigPathsMap, files: [string, unknown][], realPaths: [string, string | typeof READ_FAILED][], isFile: [string, boolean][] }>}
+	 * @type {WeakMap<JsonObject, { configPath: string, map: TsconfigPathsMap, files: [string, unknown][], realPaths: [string, string | ReadFailed][], isFile: [string, boolean][] }>}
 	 */
 	_pathsMapCache: WeakMap<
 		JsonObject,
@@ -30,7 +21,7 @@ declare class TsconfigPathsPlugin {
 			configPath: string;
 			map: TsconfigPathsMap;
 			files: [string, unknown][];
-			realPaths: [string, string | typeof READ_FAILED][];
+			realPaths: [string, string | ReadFailed][];
 			isFile: [string, boolean][];
 		}
 	>;
@@ -215,117 +206,19 @@ declare class TsconfigPathsPlugin {
 		callback: (err: Error | null, result?: Tsconfig) => void,
 	): void;
 }
+import type Resolver from "./Resolver.js";
 import type {
-	default as Resolver,
-	JsonObject,
-	ResolveRequest,
-	ResolveContext,
-	ResolveStepHook,
+	BuildInputs,
 	Context,
+	JsonObject,
+	ReadFailed,
+	ReferencedProject,
+	ResolveContext,
+	ResolveRequest,
+	ResolveStepHook,
+	Tsconfig,
 	TsconfigPathsData,
 	TsconfigPathsMap,
-} from "./Resolver.js";
+	TsconfigReference,
+} from "./types.js";
 import type { TsconfigOptions } from "./ResolverFactory.js";
-type TsconfigCompilerOptions = {
-	/**
-	 * Base URL for resolving paths
-	 */
-	baseUrl?: string | undefined;
-	/**
-	 * TypeScript paths mapping
-	 */
-	paths?:
-		| {
-				[key: string]: string[];
-		  }
-		| undefined;
-	/**
-	 * Directory of the emitted files
-	 */
-	outDir?: string | undefined;
-	/**
-	 * Directory of the emitted declarations
-	 */
-	declarationDir?: string | undefined;
-	/**
-	 * directory of the config file that declares `paths`, used when there is no `baseUrl`
-	 */
-	pathsBasePath?: string | undefined;
-};
-type TsconfigReference = {
-	/**
-	 * Path to the referenced project
-	 */
-	path: string;
-};
-type Tsconfig = {
-	/**
-	 * Compiler options
-	 */
-	compilerOptions?: TsconfigCompilerOptions | undefined;
-	/**
-	 * Extended configuration paths
-	 */
-	extends?: (string | string[]) | undefined;
-	/**
-	 * Project references
-	 */
-	references?: TsconfigReference[] | undefined;
-	/**
-	 * Files of the project
-	 */
-	files?: string[] | undefined;
-	/**
-	 * Patterns of the files of the project
-	 */
-	include?: string[] | undefined;
-	/**
-	 * Patterns of the files left out of `include`
-	 */
-	exclude?: string[] | undefined;
-};
-type ReferencedProject = {
-	/**
-	 * directory of its config file
-	 */
-	context: string;
-	/**
-	 * whether its config file is the tsconfig.json of the directory
-	 */
-	isDefault: boolean;
-	/**
-	 * its config, `undefined` when it can't be loaded
-	 */
-	config?: Tsconfig | undefined;
-	/**
-	 * its paths data, `undefined` without `paths` and `baseUrl`
-	 */
-	data?: TsconfigPathsData | undefined;
-	/**
-	 * the projects it references
-	 */
-	references: ReferencedProject[];
-};
-declare const READ_FAILED: unique symbol;
-type BuildInputs = {
-	/**
-	 * what each tsconfig.json read parsed to
-	 */
-	files: Map<string, unknown>;
-	/**
-	 * real path of each reference directory
-	 */
-	realPaths: Map<string, string | typeof READ_FAILED>;
-	/**
-	 * whether each extensionless `extends` path is a file
-	 */
-	isFile: Map<string, boolean>;
-	/**
-	 * directories of the references whose tsconfig.json has a `baseUrl` and no `paths`
-	 */
-	withoutPaths: Set<string>;
-	/**
-	 * false when an input cannot be checked again
-	 */
-	cacheable: boolean;
-};

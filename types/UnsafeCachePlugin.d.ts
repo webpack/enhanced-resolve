@@ -1,7 +1,4 @@
 export = UnsafeCachePlugin;
-declare namespace UnsafeCachePlugin {
-	export { Cache };
-}
 declare class UnsafeCachePlugin {
 	source: string | ResolveStepHook;
 	filterPredicate: (request: ResolveRequest) => boolean;
@@ -28,11 +25,5 @@ declare class UnsafeCachePlugin {
 	 */
 	apply(resolver: Resolver): void;
 }
-import type {
-	default as Resolver,
-	ResolveRequest,
-	ResolveStepHook,
-} from "./Resolver.js";
-type Cache = {
-	[k: string]: undefined | ResolveRequest | ResolveRequest[];
-};
+import type Resolver from "./Resolver.js";
+import type { Cache, ResolveRequest, ResolveStepHook } from "./types.js";

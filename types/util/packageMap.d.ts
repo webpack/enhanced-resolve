@@ -1,7 +1,7 @@
 export { createError };
 export { findPackageIds };
 export { parsePackageMap };
-import type { JsonObject } from "../Resolver.js";
+import type { JsonObject } from "../types.js";
 export type PackageMapDependencies = {
 	[specifier: string]: string;
 };
@@ -51,7 +51,7 @@ export type PackageMap = {
 		ids: string[];
 	}[];
 };
-/** @import { JsonObject } from "../Resolver.js" */
+/** @import { JsonObject } from "../types.js" */
 /** @typedef {{ [specifier: string]: string }} PackageMapDependencies */
 /**
  * A single entry of the configuration file's `packages` object.

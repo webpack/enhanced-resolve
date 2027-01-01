@@ -3,19 +3,13 @@ declare const _exports: {
 	modulesResolveHandler: typeof modulesResolveHandler;
 };
 export = _exports;
-declare namespace _exports {
-	export { InnerCallback };
-}
+import type Resolver from "./Resolver.js";
 import type {
-	default as Resolver,
+	InnerCallback,
+	ResolveContext,
 	ResolveRequest,
 	ResolveStepHook,
-	ResolveContext,
-} from "./Resolver.js";
-type InnerCallback = (
-	err?: null | Error,
-	result?: null | ResolveRequest,
-) => void;
+} from "./types.js";
 /**
  * Looks for the request in each of `addrs`, which are absolute directories.
  * @param {Resolver} resolver resolver

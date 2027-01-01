@@ -1,7 +1,4 @@
 export = PackageMapPlugin;
-declare namespace PackageMapPlugin {
-	export { PackageMapOptions, PackageMapCallback };
-}
 /**
  * Resolves bare specifiers through a Node.js package map instead of walking
  * `node_modules`: the importing package's `dependencies` table names the
@@ -75,20 +72,11 @@ declare class PackageMapPlugin {
 	 */
 	apply(resolver: Resolver): void;
 }
+import type Resolver from "./Resolver.js";
 import type {
-	default as Resolver,
+	PackageMapCallback,
+	PackageMapOptions,
 	ResolveContext,
 	ResolveStepHook,
-} from "./Resolver.js";
-import type { PackageMap, PackageMapPackages } from "./util/packageMap.js";
-type PackageMapOptions = {
-	/**
-	 * absolute path of the configuration file, read lazily when `packages` is not given
-	 */
-	configFile: string;
-	/**
-	 * an already-parsed `packages` object, used instead of reading `configFile`
-	 */
-	packages: PackageMapPackages | null;
-};
-type PackageMapCallback = (err: Error | null, packageMap?: PackageMap) => void;
+} from "./types.js";
+import type { PackageMap } from "./util/packageMap.js";

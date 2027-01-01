@@ -27,9 +27,6 @@ declare class ImportsFieldPlugin {
 	 */
 	apply(resolver: Resolver): void;
 }
-import type {
-	default as Resolver,
-	JsonObject,
-	ResolveStepHook,
-} from "./Resolver.js";
+import type Resolver from "./Resolver.js";
+import type { JsonObject, ResolveStepHook } from "./types.js";
 import type { FieldProcessor } from "./util/entrypoints.js";

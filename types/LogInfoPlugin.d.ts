@@ -1,5 +1,6 @@
 export = LogInfoPlugin;
-/** @import { default as Resolver, ResolveStepHook } from "./Resolver.js" */
+/** @import Resolver from "./Resolver.js" */
+/** @import { ResolveStepHook } from "./types.js" */
 declare class LogInfoPlugin {
 	source: string | ResolveStepHook;
 	/**
@@ -12,4 +13,5 @@ declare class LogInfoPlugin {
 	 */
 	apply(resolver: Resolver): void;
 }
-import type { default as Resolver, ResolveStepHook } from "./Resolver.js";
+import type Resolver from "./Resolver.js";
+import type { ResolveStepHook } from "./types.js";

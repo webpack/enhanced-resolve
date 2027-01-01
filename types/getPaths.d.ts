@@ -1,14 +1,6 @@
 export = getPaths;
-declare namespace getPaths {
-	export { GetPathsResult };
-}
-import type { FileSystem } from "./Resolver.js";
-type GetPathsResult = {
-	paths: string[];
-	segments: string[];
-};
-/** @import { FileSystem } from "./Resolver.js" */
-/** @typedef {{ paths: string[], segments: string[] }} GetPathsResult */
+import type { FileSystem, GetPathsResult } from "./types.js";
+/** @import { FileSystem, GetPathsResult } from "./types.js" */
 /**
  * Walk `path` from tip to root, returning every ancestor directory (plus the
  * input itself) in `paths`, and each corresponding segment name in `segments`.

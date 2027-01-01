@@ -1,5 +1,6 @@
 export = getInnerRequest;
-/** @import { default as Resolver, ResolveRequest } from "./Resolver.js" */
+/** @import Resolver from "./Resolver.js" */
+/** @import { ResolveRequest } from "./types.js" */
 /**
  * @param {Resolver} resolver resolver
  * @param {ResolveRequest} request string
@@ -9,4 +10,5 @@ declare function getInnerRequest(
 	resolver: Resolver,
 	request: ResolveRequest,
 ): string;
-import type { default as Resolver, ResolveRequest } from "./Resolver.js";
+import type Resolver from "./Resolver.js";
+import type { ResolveRequest } from "./types.js";

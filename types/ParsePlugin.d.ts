@@ -1,5 +1,6 @@
 export = ParsePlugin;
-/** @import { default as Resolver, ResolveRequest, ResolveStepHook } from "./Resolver.js" */
+/** @import Resolver from "./Resolver.js" */
+/** @import { ResolveRequest, ResolveStepHook } from "./types.js" */
 declare class ParsePlugin {
 	source: string | ResolveStepHook;
 	requestOptions: Partial<ResolveRequest>;
@@ -20,8 +21,5 @@ declare class ParsePlugin {
 	 */
 	apply(resolver: Resolver): void;
 }
-import type {
-	default as Resolver,
-	ResolveRequest,
-	ResolveStepHook,
-} from "./Resolver.js";
+import type Resolver from "./Resolver.js";
+import type { ResolveRequest, ResolveStepHook } from "./types.js";
