@@ -125,8 +125,8 @@ declare class CacheBackend {
 			level: Set<string>;
 		}
 	>;
-	/** @type {CacheBackend | undefined} */
-	_fallback: CacheBackend | undefined;
+	/** @type {(() => void) | undefined} */
+	_release: (() => void) | undefined;
 	/** @type {Set<string>[]} */
 	_levels: Set<string>[];
 	_currentLevel: number;
@@ -137,6 +137,13 @@ declare class CacheBackend {
 	_timeout: NodeJS.Timeout | undefined;
 	/** @type {number | undefined} */
 	_nextDecay: number | undefined;
+	/**
+	 * Values computed from cached results, see `util/derivedCache`
+	 * @type {Map<string, EXPECTED_ANY>}
+	 */
+	_derived: Map<string, EXPECTED_ANY>;
+	/** @type {number} */
+	version: number;
 	/**
 	 * @param {PathLike | PathOrFileDescriptor} path path
 	 * @param {EXPECTED_ANY} options options
@@ -157,6 +164,18 @@ declare class CacheBackend {
 		path: PathLike | PathOrFileDescriptor,
 		options: EXPECTED_ANY,
 	): EXPECTED_ANY;
+	/**
+	 * @param {string} key key
+	 * @returns {EXPECTED_ANY} derived value
+	 */
+	getDerived(key: string): EXPECTED_ANY;
+	/**
+	 * @param {string} key key
+	 * @param {EXPECTED_ANY} value value computed from cached results
+	 * @param {number} version `version` before those results were read
+	 */
+	setDerived(key: string, value: EXPECTED_ANY, version: number): void;
+	_dropDerived(): void;
 	/**
 	 * @param {(string | Buffer | URL | number | (string | URL | Buffer | number)[] | Set<string | URL | Buffer | number>)=} what what to purge
 	 * @param {{ exact?: boolean }=} options options; `exact: true` removes only entries whose key matches `what` exactly instead of any entry whose key starts with `what`
@@ -193,12 +212,6 @@ declare class CacheBackend {
 			  )
 			| undefined,
 	): void;
-	/**
-	 * @param {string} path path this backend failed for
-	 * @param {NodeJS.ErrnoException} err the error
-	 * @returns {EXPECTED_ANY} what the fallback backend has cached for a missing path, if anything
-	 */
-	_getFallback(path: string, err: NodeJS.ErrnoException): EXPECTED_ANY;
 	/**
 	 * @param {string} path path
 	 * @param {Error | null} err error

@@ -2,8 +2,14 @@ export = TsconfigPathsPlugin;
 declare class TsconfigPathsPlugin {
 	/**
 	 * @param {true | string | TsconfigOptions} configFileOrOptions tsconfig file path or options object
+	 * @param {boolean=} useIssuer whether results may depend on `context.issuer`, which needs caches that keep it apart
 	 */
-	constructor(configFileOrOptions: true | string | TsconfigOptions);
+	constructor(
+		configFileOrOptions: true | string | TsconfigOptions,
+		useIssuer?: boolean | undefined,
+	);
+	/** @type {boolean} */
+	useIssuer: boolean;
 	/** @type {boolean} */
 	isAutoConfigFile: boolean;
 	/** @type {string} */
@@ -32,6 +38,27 @@ declare class TsconfigPathsPlugin {
 	 * @returns {void}
 	 */
 	apply(resolver: Resolver): void;
+	/**
+	 * Try the aliases of the paths data, then the ones of its fallback
+	 * @param {Resolver} resolver the resolver
+	 * @param {ResolveStepHook} target target
+	 * @param {TsconfigPathsData} data paths data
+	 * @param {ResolveRequest} request the request
+	 * @param {ResolveContext} resolveContext the resolve context
+	 * @param {(err?: null | Error, result?: null | ResolveRequest) => void} callback the callback
+	 * @returns {void}
+	 */
+	_resolvePaths(
+		resolver: Resolver,
+		target: Resolver.ResolveStepHook,
+		data: Resolver.TsconfigPathsData,
+		request: Resolver.ResolveRequest,
+		resolveContext: Resolver.ResolveContext,
+		callback: (
+			err?: null | Error,
+			result?: null | Resolver.ResolveRequest,
+		) => void,
+	): void;
 	/**
 	 * Get TsconfigPathsMap for the request (with caching)
 	 * @param {Resolver} resolver the resolver
@@ -102,11 +129,13 @@ declare class TsconfigPathsPlugin {
 	 * Matches the behavior of tsconfig-paths-webpack-plugin
 	 * @param {string | false} requestPath the request path
 	 * @param {TsconfigPathsMap} tsconfigPathsMap the tsconfig paths map
+	 * @param {Context=} requestContext context of the request
 	 * @returns {TsconfigPathsData | null} the selected paths data
 	 */
 	_selectPathsDataForContext(
 		requestPath: string | false,
 		tsconfigPathsMap: Resolver.TsconfigPathsMap,
+		requestContext?: Resolver.Context | undefined,
 	): Resolver.TsconfigPathsData | null;
 	/**
 	 * Load tsconfig from extends path
@@ -127,16 +156,16 @@ declare class TsconfigPathsPlugin {
 		callback: (err: Error | null, result?: Tsconfig) => void,
 	): void;
 	/**
-	 * Load referenced tsconfig projects and store in referenceMatchMap
-	 * Simple implementation matching tsconfig-paths-webpack-plugin:
-	 * Just load each reference and store independently
+	 * Load referenced tsconfig projects. Like in tsc, a reference names a
+	 * directory with a tsconfig.json, or a config file when it ends with ".json".
 	 * @param {Resolver} resolver the resolver
 	 * @param {string} context the context
 	 * @param {TsconfigReference[]} references array of references
 	 * @param {Set<string>} fileDependencies the file dependencies
-	 * @param {{ [baseUrl: string]: TsconfigPathsData }} referenceMatchMap the map to populate
+	 * @param {{ [baseUrl: string]: TsconfigPathsData }} referenceMatchMap the map to populate with the tsconfig.json of each directory
+	 * @param {ReferencedProject[]} projects the list to fill, in the order of the references
 	 * @param {(err: Error | null) => void} callback callback
-	 * @param {Set<string>=} visitedRefPaths visited reference config paths (for circular reference detection)
+	 * @param {Map<string, ReferencedProject>=} loadedProjects projects by config path, so that each one loads once
 	 * @returns {void}
 	 */
 	_loadTsconfigReferences(
@@ -147,8 +176,9 @@ declare class TsconfigPathsPlugin {
 		referenceMatchMap: {
 			[baseUrl: string]: Resolver.TsconfigPathsData;
 		},
+		projects: ReferencedProject[],
 		callback: (err: Error | null) => void,
-		visitedRefPaths?: Set<string> | undefined,
+		loadedProjects?: Map<string, ReferencedProject> | undefined,
 	): void;
 	/**
 	 * Load tsconfig.json with extends support
@@ -186,7 +216,13 @@ declare class TsconfigPathsPlugin {
 	): void;
 }
 declare namespace TsconfigPathsPlugin {
-	export { TsconfigCompilerOptions, TsconfigReference, Tsconfig, BuildInputs };
+	export {
+		TsconfigCompilerOptions,
+		TsconfigReference,
+		Tsconfig,
+		ReferencedProject,
+		BuildInputs,
+	};
 }
 import type Resolver from "./Resolver.js";
 declare const READ_FAILED: unique symbol;
@@ -204,6 +240,14 @@ type TsconfigCompilerOptions = {
 				[key: string]: string[];
 		  }
 		| undefined;
+	/**
+	 * Directory of the emitted files
+	 */
+	outDir?: string | undefined;
+	/**
+	 * Directory of the emitted declarations
+	 */
+	declarationDir?: string | undefined;
 	/**
 	 * directory of the config file that declares `paths`, used when there is no `baseUrl`
 	 */
@@ -228,6 +272,43 @@ type Tsconfig = {
 	 * Project references
 	 */
 	references?: TsconfigReference[] | undefined;
+	/**
+	 * Files of the project
+	 */
+	files?: string[] | undefined;
+	/**
+	 * Patterns of the files of the project
+	 */
+	include?: string[] | undefined;
+	/**
+	 * Patterns of the files left out of `include`
+	 */
+	exclude?: string[] | undefined;
+};
+/**
+ * A referenced project, with the projects it references itself.
+ */
+type ReferencedProject = {
+	/**
+	 * directory of its config file
+	 */
+	context: string;
+	/**
+	 * whether its config file is the tsconfig.json of the directory
+	 */
+	isDefault: boolean;
+	/**
+	 * its config, `undefined` when it can't be loaded
+	 */
+	config?: Tsconfig | undefined;
+	/**
+	 * its paths data, `undefined` without `paths` and `baseUrl`
+	 */
+	data?: Resolver.TsconfigPathsData | undefined;
+	/**
+	 * the projects it references
+	 */
+	references: ReferencedProject[];
 };
 type BuildInputs = {
 	/**
@@ -242,6 +323,10 @@ type BuildInputs = {
 	 * whether each extensionless `extends` path is a file
 	 */
 	isFile: Map<string, boolean>;
+	/**
+	 * directories of the references whose tsconfig.json has a `baseUrl` and no `paths`
+	 */
+	withoutPaths: Set<string>;
 	/**
 	 * false when an input cannot be checked again
 	 */

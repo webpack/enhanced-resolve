@@ -5,6 +5,7 @@
     "addrs",
     "codspeed",
     "megapkg",
+    "mkfifo",
     "stabilise",
     "tinybench",
     "walltime",
@@ -53,7 +54,9 @@
     "hardlinks",
     "denoland",
     "akait",
-    "PHYSICALDRIVE"
+    "PHYSICALDRIVE",
+    "ryzen",
+    "stdev"
   ],
   "ignorePaths": [
     "package.json",

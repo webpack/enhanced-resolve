@@ -14,6 +14,9 @@
  *   - CI under CodSpeedHQ/action -> the wrapper switches to instrumentation
  *     mode automatically and results are uploaded to codspeed.io
  *
+ * With `--walltime` it runs the cases under ./walltime-cases/ instead: those are
+ * about file system calls, which only wall-clock time includes.
+ *
  * See ./README.md for the layout of individual cases.
  */
 
@@ -24,14 +27,17 @@ import { Bench, hrtimeNow } from "tinybench";
 import { withCodSpeed } from "./with-codspeed.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const casesPath = path.join(__dirname, "cases");
+const args = process.argv.slice(2);
+const isWalltime = args.includes("--walltime");
+const casesPath = path.join(__dirname, isWalltime ? "walltime-cases" : "cases");
 
 /**
  * Filter expression from CLI or env (e.g. `npm run benchmark -- realistic`).
  * A case is included if its directory name contains this substring. Empty
  * means "include everything".
  */
-const filter = process.env.BENCH_FILTER || process.argv[2] || "";
+const filter =
+	process.env.BENCH_FILTER || args.find((arg) => !arg.startsWith("--")) || "";
 
 const bench = withCodSpeed(
 	new Bench({
@@ -45,6 +51,13 @@ const bench = withCodSpeed(
 		// seconds. CodSpeed's simulation mode ignores this and instruments
 		// exactly one iteration per task.
 		iterations: 10,
+		// Real time varies, so it needs more samples, always the same number
+		...(isWalltime && {
+			iterations: 40,
+			time: 0,
+			warmupIterations: 5,
+			warmupTime: 0,
+		}),
 	}),
 );
 
@@ -100,6 +113,8 @@ const rows = bench.tasks.map((task) => {
 	return {
 		name: task.name,
 		"ops/s": tp?.mean?.toFixed(2) ?? "n/a",
+		// What CodSpeed compares in `walltime` mode
+		"min (ms)": lat?.min?.toFixed(4) ?? "n/a",
 		"mean (ms)": lat?.mean?.toFixed(4) ?? "n/a",
 		"p99 (ms)": lat?.p99?.toFixed(4) ?? "n/a",
 		"rme (%)": lat?.rme?.toFixed(2) ?? "n/a",

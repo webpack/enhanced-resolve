@@ -273,6 +273,8 @@ declare namespace Resolver {
 		JsonValue,
 		JsonObject,
 		TsconfigPathsMap,
+		TsconfigProject,
+		TsconfigProjects,
 		TsconfigPathsData,
 		BaseResolveRequest,
 		ResolveRequest,
@@ -533,12 +535,27 @@ import type { ResolveOptions } from "./ResolverFactory.js";
  * @property {{ [baseUrl: string]: TsconfigPathsData }} refs referenced tsconfig paths data mapped by baseUrl
  * @property {{ [context: string]: TsconfigPathsData }} allContexts all contexts (main + refs) for quick lookup
  * @property {string[]} contextList precomputed `Object.keys(allContexts)` — read-only; used on the `_selectPathsDataForContext` hot path
+ * @property {[string, string][]} links symlinked directories with their real paths
+ * @property {TsconfigProjects | undefined} projects configs chosen by the files they include, `undefined` without any
  * @property {Set<string>} fileDependencies file dependencies
+ */
+/**
+ * @typedef {object} TsconfigProject
+ * @property {import("./util/tsconfigFiles").TsconfigFiles} files the files it includes
+ * @property {TsconfigPathsData | undefined} data its paths data, `undefined` to use what applies to the directory anyway
+ */
+/**
+ * @typedef {object} TsconfigProjects
+ * @property {{ context: string, projects: TsconfigProject[] }[]} byDirectory configs by their directory (absolute path), innermost first
+ * @property {TsconfigProject[]} outside configs that include something outside of their directory
+ * @property {boolean} perFile whether files of one directory can use different configs
  */
 /**
  * @typedef {object} TsconfigPathsData
  * @property {import("./AliasUtils").CompiledAliasOptions} alias tsconfig file data
  * @property {string[]} modules tsconfig file data
+ * @property {string[] | undefined} patterns every target of the `*` path and `baseUrl`, only when one of them isn't a directory in `modules`
+ * @property {TsconfigPathsData=} fallback paths data to try when this one finds nothing
  */
 /**
  * @typedef {object} BaseResolveRequest
@@ -1478,9 +1495,44 @@ type TsconfigPathsMap = {
 	 */
 	contextList: string[];
 	/**
+	 * symlinked directories with their real paths
+	 */
+	links: [string, string][];
+	/**
+	 * configs chosen by the files they include, `undefined` without any
+	 */
+	projects: TsconfigProjects | undefined;
+	/**
 	 * file dependencies
 	 */
 	fileDependencies: Set<string>;
+};
+type TsconfigProject = {
+	/**
+	 * the files it includes
+	 */
+	files: import("./util/tsconfigFiles").TsconfigFiles;
+	/**
+	 * its paths data, `undefined` to use what applies to the directory anyway
+	 */
+	data: TsconfigPathsData | undefined;
+};
+type TsconfigProjects = {
+	/**
+	 * configs by their directory (absolute path), innermost first
+	 */
+	byDirectory: {
+		context: string;
+		projects: TsconfigProject[];
+	}[];
+	/**
+	 * configs that include something outside of their directory
+	 */
+	outside: TsconfigProject[];
+	/**
+	 * whether files of one directory can use different configs
+	 */
+	perFile: boolean;
 };
 type TsconfigPathsData = {
 	/**
@@ -1491,6 +1543,14 @@ type TsconfigPathsData = {
 	 * tsconfig file data
 	 */
 	modules: string[];
+	/**
+	 * every target of the `*` path and `baseUrl`, only when one of them isn't a directory in `modules`
+	 */
+	patterns: string[] | undefined;
+	/**
+	 * paths data to try when this one finds nothing
+	 */
+	fallback?: TsconfigPathsData | undefined;
 };
 type BaseResolveRequest = {
 	/**
