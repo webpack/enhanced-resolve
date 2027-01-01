@@ -29,6 +29,13 @@ the plugin detects the CodSpeed runner environment and switches to
 instruction-counting (`simulation`) or heap-allocation (`memory`) mode
 automatically, depending on which CI job invoked it.
 
+Cases about file system calls are separate, as only wall-clock time includes
+those:
+
+```sh
+npm run benchmark:walltime
+```
+
 The V8 flags in `package.json` (`--no-opt --predictable --hash-seed=1` etc.)
 are required by CodSpeed's instrumentation mode for deterministic results —
 do not drop them.
@@ -53,10 +60,11 @@ directly (wall-clock mode).
 ```text
 benchmark/
 ├── run.mjs                     # entry point: discovers cases, runs bench
-└── cases/
-    └── <case-name>/
-        ├── index.bench.mjs     # default export: register(bench, ctx)
-        └── fixture/            # optional: project tree to resolve against
+├── cases/
+│   └── <case-name>/
+│       ├── index.bench.mjs     # default export: register(bench, ctx)
+│       └── fixture/            # optional: project tree to resolve against
+└── walltime-cases/             # same layout, for `npm run benchmark:walltime`
 ```
 
 Each case directory must contain `index.bench.mjs` exporting a default
@@ -127,6 +135,12 @@ export default function register(bench, { caseName, caseDir, fixtureDir }) {
 | `unsafe-cache-key-build`  | Stress for `UnsafeCachePlugin.getCacheId` over 48 distinct requests with query/fragment variants (3-pass cached)               |
 | `modules-flat-addrs`      | 8-deep src dir × 4-entry `modules` list — exercises the flat addr build inside `ModulesUtils.modulesResolveHandler`            |
 
+Measured in wall-clock time only (`walltime-cases/`):
+
+| Case              | What it measures                                                                                               |
+| ----------------- | -------------------------------------------------------------------------------------------------------------- |
+| `cold-many-files` | First build of a large project: 5,000 modules resolved, and read, 100 at a time, each time with an empty cache |
+
 Add new cases by creating a new directory under `cases/` — `run.mjs` will
 pick it up automatically on the next run.
 
@@ -160,6 +174,10 @@ two modes via a matrix:
 Both jobs share the same bench cases — `benchmark/with-codspeed.mjs` routes
 both modes through the identical instrumented code path, so there is nothing
 per-case to add for memory tracking.
+
+A third job runs `npm run benchmark:walltime` in `walltime` mode on CodSpeed's
+own runner (`codspeed-macro`), because times from GitHub's shared runners vary
+too much to compare. That runner must be available to the organization.
 
 Authentication is via the `CODSPEED_TOKEN` repo secret. Both `CODSPEED_TOKEN`
 and CodSpeed repo enablement must be configured by a repo admin once — see

@@ -53,7 +53,8 @@
     "hardlinks",
     "denoland",
     "akait",
-    "PHYSICALDRIVE"
+    "PHYSICALDRIVE",
+    "stdev"
   ],
   "ignorePaths": [
     "package.json",
