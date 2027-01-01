@@ -23,7 +23,9 @@ export type Readdir = (
 	path: string,
 	callback: (err: NodeJS.ErrnoException | null, names?: string[]) => void,
 ) => void;
+export type Syscall = "lstat" | "stat";
 export type Lookup = {
+	syscall: Syscall;
 	path: string;
 	callback: LstatCallback;
 };
@@ -58,16 +60,18 @@ export type Directory = {
 	waiting: Lookup[];
 };
 /**
- * An `lstat` that answers missing files from a listing of their directory. The
- * directory's timestamps are compared after each lookup starts, so an answer is
- * never older than the one of a real `lstat`. A `statSync` of a local directory
- * costs a small part of an async call, and lookups of one tick share it.
+ * An `lstat` and a `stat` that answer missing files from a listing of their
+ * directory. The directory's timestamps are compared after each lookup starts, so
+ * an answer is never older than a real one. A `statSync` of a local directory costs
+ * a small part of an async call; a slow disk is asked with `stat`, which doesn't
+ * block. Lookups of one tick share the comparison.
  * @param {FileSystem} fileSystem file system
- * @returns {{ lstat: Lstat, release: () => void } | undefined} the function and one that drops the listings, `undefined` when listings can't be trusted
+ * @returns {{ lstat: Lstat, stat: Lstat, release: () => void } | undefined} the functions and one that drops the listings, `undefined` when listings can't be trusted
  */
 export function createListedLstat(fileSystem: FileSystem):
 	| {
 			lstat: Lstat;
+			stat: Lstat;
 			release: () => void;
 	  }
 	| undefined;
