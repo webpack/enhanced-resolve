@@ -1,6 +1,7 @@
 "use strict";
 
 const assert = require("assert");
+const { AsyncLocalStorage } = require("async_hooks");
 const { execFileSync } = require("child_process");
 const fs = require("fs");
 const os = require("os");
@@ -251,6 +252,62 @@ describe("sync file system methods while they are fast", () => {
 			),
 		);
 		assert.deepStrictEqual(order, [3, 2, 1]);
+	});
+
+	it("answers each call in the async context of its caller", async () => {
+		// Node.js 10 has none
+		if (AsyncLocalStorage === undefined) return;
+		const storage = new AsyncLocalStorage();
+		const file = write("file", "content");
+		const missing = path.join(root, "missing");
+		const directory = root;
+		const fileSystem = new CachedInputFileSystem(fs, 4000);
+		/** @type {EXPECTED_ANY[]} */
+		const seen = [];
+		// The sync `readFile` leaves the directory to the async one
+		const calls = /** @type {[Name, string][]} */ ([
+			["stat", file],
+			["stat", missing],
+			["lstat", file],
+			["readFile", file],
+			["readFile", directory],
+			["readFile", missing],
+		]);
+		await Promise.all(
+			calls.map(([name, item], i) =>
+				storage.run(i, () =>
+					ask((callback) =>
+						/** @type {EXPECTED_ANY} */ (fileSystem)[name](
+							item,
+							(
+								/** @type {EXPECTED_ANY} */ err,
+								/** @type {EXPECTED_ANY} */ r,
+							) => {
+								seen[i] = storage.getStore();
+								callback(err, r);
+							},
+						),
+					),
+				),
+			),
+		);
+		assert.deepStrictEqual(seen, [0, 1, 2, 3, 4, 5]);
+	});
+
+	it("answers an old call while others keep coming", async () => {
+		if (staysAsync) return;
+		const file = write("file", "content");
+		const { method } = create("lstat");
+		let answers = 0;
+		const old = ask((callback) => method(file, callback)).then(() => answers);
+		await new Promise((/** @type {(value?: undefined) => void} */ resolve) => {
+			const next = () => {
+				if (++answers === 200) return resolve();
+				method(file, next);
+			};
+			method(file, next);
+		});
+		assert.ok((await old) < 50);
 	});
 
 	it("does not wait for a pipe with the sync readFile", async () => {
