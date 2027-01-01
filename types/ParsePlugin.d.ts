@@ -1,18 +1,20 @@
 export = ParsePlugin;
+/** @import Resolver from "./Resolver.js" */
+/** @import { ResolveRequest, ResolveStepHook } from "./types.js" */
 declare class ParsePlugin {
+	source: string | ResolveStepHook;
+	requestOptions: Partial<ResolveRequest>;
+	target: string | ResolveStepHook;
 	/**
 	 * @param {string | ResolveStepHook} source source
 	 * @param {Partial<ResolveRequest>} requestOptions request options
 	 * @param {string | ResolveStepHook} target target
 	 */
 	constructor(
-		source: string | Resolver.ResolveStepHook,
-		requestOptions: Partial<Resolver.ResolveRequest>,
-		target: string | Resolver.ResolveStepHook,
+		source: string | ResolveStepHook,
+		requestOptions: Partial<ResolveRequest>,
+		target: string | ResolveStepHook,
 	);
-	source: string | Resolver.ResolveStepHook;
-	requestOptions: Partial<Resolver.ResolveRequest>;
-	target: string | Resolver.ResolveStepHook;
 	/**
 	 * @param {Resolver} resolver the resolver
 	 * @returns {void}
@@ -20,3 +22,4 @@ declare class ParsePlugin {
 	apply(resolver: Resolver): void;
 }
 import type Resolver from "./Resolver.js";
+import type { ResolveRequest, ResolveStepHook } from "./types.js";

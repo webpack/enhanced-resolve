@@ -1,7 +1,15 @@
-export type InnerCallback = (
-	err?: null | Error,
-	result?: null | Resolver.ResolveRequest,
-) => void;
+declare const _exports: {
+	modulesInDirectoriesHandler: typeof modulesInDirectoriesHandler;
+	modulesResolveHandler: typeof modulesResolveHandler;
+};
+export = _exports;
+import type Resolver from "./Resolver.js";
+import type {
+	InnerCallback,
+	ResolveContext,
+	ResolveRequest,
+	ResolveStepHook,
+} from "./types.js";
 /**
  * Looks for the request in each of `addrs`, which are absolute directories.
  * @param {Resolver} resolver resolver
@@ -12,12 +20,12 @@ export type InnerCallback = (
  * @param {InnerCallback} callback callback
  * @returns {void}
  */
-export function modulesInDirectoriesHandler(
+declare function modulesInDirectoriesHandler(
 	resolver: Resolver,
 	addrs: string[],
-	target: Resolver.ResolveStepHook,
-	request: Resolver.ResolveRequest,
-	resolveContext: Resolver.ResolveContext,
+	target: ResolveStepHook,
+	request: ResolveRequest,
+	resolveContext: ResolveContext,
 	callback: InnerCallback,
 ): void;
 /**
@@ -29,12 +37,11 @@ export function modulesInDirectoriesHandler(
  * @param {InnerCallback} callback callback
  * @returns {void}
  */
-export function modulesResolveHandler(
+declare function modulesResolveHandler(
 	resolver: Resolver,
 	directories: string[],
-	target: Resolver.ResolveStepHook,
-	request: Resolver.ResolveRequest,
-	resolveContext: Resolver.ResolveContext,
+	target: ResolveStepHook,
+	request: ResolveRequest,
+	resolveContext: ResolveContext,
 	callback: InnerCallback,
 ): void;
-import type Resolver from "./Resolver.js";

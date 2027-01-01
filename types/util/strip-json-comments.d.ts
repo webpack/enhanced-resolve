@@ -1,4 +1,5 @@
 export = stripJsonComments;
+import type { StripJsonCommentsOptions } from "../types.js";
 /**
  * Strip comments from JSON string
  * @param {string} jsonString JSON string with potential comments
@@ -9,16 +10,3 @@ declare function stripJsonComments(
 	jsonString: string,
 	{ whitespace, trailingCommas }?: StripJsonCommentsOptions,
 ): string;
-declare namespace stripJsonComments {
-	export { StripJsonCommentsOptions };
-}
-type StripJsonCommentsOptions = {
-	/**
-	 * Replace comments with whitespace
-	 */
-	whitespace?: boolean | undefined;
-	/**
-	 * Strip trailing commas
-	 */
-	trailingCommas?: boolean | undefined;
-};

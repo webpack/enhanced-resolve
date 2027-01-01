@@ -2,7 +2,7 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import config from "eslint-config-webpack";
 
 export default defineConfig([
-	globalIgnores(["benchmark/**/fixture/**", "types/**"]),
+	globalIgnores(["benchmark/**/fixture/**", "lib/types.ts", "types/**"]),
 	{
 		extends: [config],
 	},

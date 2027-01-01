@@ -19,6 +19,7 @@
   "types": "types.d.ts",
   "files": [
     "lib",
+    "!lib/types.ts",
     "types",
     "types.d.ts",
     "LICENSE"
@@ -62,21 +63,21 @@
     "tapable": "^2.3.3"
   },
   "devDependencies": {
-    "@changesets/cli": "^3.1.0",
+    "@changesets/cli": "^3.2.0",
     "@changesets/get-github-info": "^1.0.1",
     "@codspeed/core": "^6.1.1",
     "@types/graceful-fs": "^4.1.9",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "cspell": "^10.7.0",
-    "eslint": "^10.16.0",
-    "eslint-config-webpack": "^5.1.1",
+    "eslint": "^10.17.0",
+    "eslint-config-webpack": "^5.5.0",
     "husky": "^9.1.7",
-    "lint-staged": "^17.6.3",
+    "lint-staged": "^17.7.1",
     "memfs": "^4.80.1",
-    "prettier": "^3.10.1",
-    "tinybench": "^6.2.5",
-    "typescript": "^6.0.3",
-    "webpack": "^5.113.0"
+    "prettier": "^3.10.3",
+    "tinybench": "^6.2.6",
+    "typescript": "^7.1.2",
+    "webpack": "^5.114.5"
   },
   "engines": {
     "node": ">=10.13.0"

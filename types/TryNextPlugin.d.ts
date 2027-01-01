@@ -1,18 +1,20 @@
 export = TryNextPlugin;
+/** @import Resolver from "./Resolver.js" */
+/** @import { ResolveStepHook } from "./types.js" */
 declare class TryNextPlugin {
+	source: string | ResolveStepHook;
+	message: string;
+	target: string | ResolveStepHook;
 	/**
 	 * @param {string | ResolveStepHook} source source
 	 * @param {string} message message
 	 * @param {string | ResolveStepHook} target target
 	 */
 	constructor(
-		source: string | Resolver.ResolveStepHook,
+		source: string | ResolveStepHook,
 		message: string,
-		target: string | Resolver.ResolveStepHook,
+		target: string | ResolveStepHook,
 	);
-	source: string | Resolver.ResolveStepHook;
-	message: string;
-	target: string | Resolver.ResolveStepHook;
 	/**
 	 * @param {Resolver} resolver the resolver
 	 * @returns {void}
@@ -20,3 +22,4 @@ declare class TryNextPlugin {
 	apply(resolver: Resolver): void;
 }
 import type Resolver from "./Resolver.js";
+import type { ResolveStepHook } from "./types.js";

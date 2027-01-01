@@ -1,25 +1,20 @@
+export { HAS_NODE_API };
+export { getCwd };
+export { isPnp };
+export { nextTick };
+export { rethrowLater };
 /**
  * Whether the running JavaScript runtime provides the Node.js API: Node.js, Bun, Deno or Electron.
  * Reads `process.versions.node`, so a `process` stub a bundler injects into browser code doesn't count.
  * @type {boolean}
  */
-export const HAS_NODE_API: boolean;
-/**
- * Returns the current working directory, or `undefined` in a runtime that has none, such as a browser.
- * @returns {string | undefined} the current working directory
- */
-export function getCwd(): string | undefined;
-/**
- * Whether the running Node.js resolves modules through Yarn Plug'n'Play.
- * @returns {boolean} `true` when `process.versions.pnp` is set
- */
-export function isPnp(): boolean;
+declare const HAS_NODE_API: boolean;
 /**
  * Calls `fn` with `args` once the current operation completes, before any I/O.
  * Uses `process.nextTick()` with the Node.js API; elsewhere a microtask.
  * @type {<A extends unknown[]>(fn: (...args: A) => void, ...args: A) => void}
  */
-export const nextTick: <A extends unknown[]>(
+declare const nextTick: <A extends unknown[]>(
 	fn: (...args: A) => void,
 	...args: A
 ) => void;
@@ -30,4 +25,14 @@ export const nextTick: <A extends unknown[]>(
  * @param {unknown} error the error to rethrow
  * @returns {void}
  */
-export function rethrowLater(error: unknown): void;
+declare const rethrowLater: (error: unknown) => void;
+/**
+ * Returns the current working directory, or `undefined` in a runtime that has none, such as a browser.
+ * @returns {string | undefined} the current working directory
+ */
+declare const getCwd: () => string | undefined;
+/**
+ * Whether the running Node.js resolves modules through Yarn Plug'n'Play.
+ * @returns {boolean} `true` when `process.versions.pnp` is set
+ */
+declare const isPnp: () => boolean;

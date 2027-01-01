@@ -1,23 +1,25 @@
 export = RootsPlugin;
-/** @import Resolver, { ResolveRequest, ResolveStepHook } from "./Resolver.js" */
+import type Resolver from "./Resolver.js";
+import type { ResolveStepHook } from "./types.js";
+/** @import Resolver from "./Resolver.js" */
+/** @import { ResolveRequest, ResolveStepHook } from "./types.js" */
 declare class RootsPlugin {
+	roots: string[];
+	source: string | ResolveStepHook;
+	target: string | ResolveStepHook;
 	/**
 	 * @param {string | ResolveStepHook} source source hook
 	 * @param {Set<string>} roots roots
 	 * @param {string | ResolveStepHook} target target hook
 	 */
 	constructor(
-		source: string | Resolver.ResolveStepHook,
+		source: string | ResolveStepHook,
 		roots: Set<string>,
-		target: string | Resolver.ResolveStepHook,
+		target: string | ResolveStepHook,
 	);
-	roots: string[];
-	source: string | Resolver.ResolveStepHook;
-	target: string | Resolver.ResolveStepHook;
 	/**
 	 * @param {Resolver} resolver the resolver
 	 * @returns {void}
 	 */
 	apply(resolver: Resolver): void;
 }
-import type Resolver from "./Resolver.js";

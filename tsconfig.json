@@ -11,5 +11,5 @@
     "types": ["node"],
     "esModuleInterop": true
   },
-  "include": ["lib/**/*.js"]
+  "include": ["lib/**/*.js", "lib/**/*.ts"]
 }

@@ -1,4 +1,6 @@
 export = realPath;
+import type Resolver from "../Resolver.js";
+import type { WriteOnlySet } from "../types.js";
 /**
  * Resolve every symlink in an absolute path one segment at a time, so a `..`
  * leaves the real directory. Node's JS `fs.realpath` can loop on such links.
@@ -8,10 +10,9 @@ export = realPath;
  * @param {(realPath: string | undefined) => void} callback `undefined` on a loop
  * @returns {void}
  */
-declare function realPath(
+declare const realPath: (
 	resolver: Resolver,
 	path: string,
-	fileDependencies: Resolver.WriteOnlySet<string> | undefined,
+	fileDependencies: WriteOnlySet<string> | undefined,
 	callback: (realPath: string | undefined) => void,
-): void;
-import type Resolver from "../Resolver.js";
+) => void;

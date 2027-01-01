@@ -1,29 +1,25 @@
 export = ExtensionAliasPlugin;
+/** @import Resolver from "./Resolver.js" */
+/** @import { ExtensionAliasOption, ResolveRequest, ResolveStepHook } from "./types.js" */
 declare class ExtensionAliasPlugin {
+	source: string | ResolveStepHook;
+	options: ExtensionAliasOption;
+	target: string | ResolveStepHook;
 	/**
 	 * @param {string | ResolveStepHook} source source
 	 * @param {ExtensionAliasOption} options options
 	 * @param {string | ResolveStepHook} target target
 	 */
 	constructor(
-		source: string | Resolver.ResolveStepHook,
+		source: string | ResolveStepHook,
 		options: ExtensionAliasOption,
-		target: string | Resolver.ResolveStepHook,
+		target: string | ResolveStepHook,
 	);
-	source: string | Resolver.ResolveStepHook;
-	options: ExtensionAliasOption;
-	target: string | Resolver.ResolveStepHook;
 	/**
 	 * @param {Resolver} resolver the resolver
 	 * @returns {void}
 	 */
 	apply(resolver: Resolver): void;
 }
-declare namespace ExtensionAliasPlugin {
-	export { ExtensionAliasOption };
-}
 import type Resolver from "./Resolver.js";
-type ExtensionAliasOption = {
-	alias: string | string[];
-	extension: string;
-};
+import type { ExtensionAliasOption, ResolveStepHook } from "./types.js";

@@ -5,11 +5,11 @@ export = fileURLToPath;
  * @param {{ windows?: boolean }=} options whether to return a Windows path
  * @returns {string} absolute path
  */
-declare function fileURLToPath(
+declare const fileURLToPath: (
 	fileUrl: string | URL,
 	options?:
 		| {
 				windows?: boolean;
 		  }
 		| undefined,
-): string;
+) => string;

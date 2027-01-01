@@ -1,7 +1,11 @@
-export type InnerCallback = (
-	err?: null | Error,
-	result?: null | Resolver.ResolveRequest,
-) => void;
+export { aliasResolveHandler };
+export { compileAliasOptions };
+import type Resolver from "./Resolver.js";
+import type {
+	ResolveContext,
+	ResolveRequest,
+	ResolveStepHook,
+} from "./types.js";
 export type Alias = string | string[] | false;
 export type AliasOption = {
 	alias: Alias;
@@ -46,25 +50,6 @@ export type CompiledAliasOption = {
 	 */
 	arrayAlias: boolean;
 };
-/**
- * Bucketed view of compiled options used by `aliasResolveHandler` to avoid
- * walking the full option list on every resolve. The `all` array preserves
- * the legacy linear order (declaration order) for the fallback path. The
- * `byFirstChar` map buckets options by the first char code of their `name`
- * — each bucket preserves declaration order among its members. The
- * `hasAnyFirstChar` flag is true when at least one option matches any
- * first char (`firstCharCode === -1`), in which case resolve-time scans
- * fall back to `all` to keep declaration-order semantics across buckets.
- * The `useBuckets` flag is true only when bucketing would actually help —
- * i.e. there are at least 2 distinct first chars AND no empty-prefix
- * wildcard. When false, the resolve hot path skips the `Map.get` and
- * iterates `all` directly with the per-option first-char-code screen
- * (matching the pre-bucketing behavior). This avoids paying for `Map.get`
- * on degenerate single-bucket lists like a long chain of aliases that
- * all share one first char — the bucket lookup adds overhead without
- * narrowing the candidate set, which showed up as a transient-memory
- * regression on `pathological-deep-stack`.
- */
 export type CompiledAliasOptions = {
 	/**
 	 * declaration-ordered list
@@ -87,24 +72,6 @@ export type CompiledAliasOptions = {
 	 */
 	onlyFirstChar: number;
 };
-/** @typedef {(err?: null | Error, result?: null | ResolveRequest) => void} InnerCallback */
-/**
- * @param {Resolver} resolver resolver
- * @param {CompiledAliasOptions} options compiled options
- * @param {ResolveStepHook} target target
- * @param {ResolveRequest} request request
- * @param {ResolveContext} resolveContext resolve context
- * @param {InnerCallback} callback callback
- * @returns {void}
- */
-export function aliasResolveHandler(
-	resolver: Resolver,
-	options: CompiledAliasOptions,
-	target: Resolver.ResolveStepHook,
-	request: Resolver.ResolveRequest,
-	resolveContext: Resolver.ResolveContext,
-	callback: InnerCallback,
-): void;
 /**
  * Precompute per-option strings used on every resolve so the hot path in
  * `aliasResolveHandler` does no string concatenation / split work per entry.
@@ -121,8 +88,29 @@ export function aliasResolveHandler(
  * @param {AliasOption[]} options options
  * @returns {CompiledAliasOptions} compiled options
  */
-export function compileAliasOptions(
+declare function compileAliasOptions(
 	resolver: Resolver,
 	options: AliasOption[],
 ): CompiledAliasOptions;
-import type Resolver from "./Resolver.js";
+export type InnerCallback = (
+	err?: null | Error,
+	result?: null | ResolveRequest,
+) => void;
+/** @typedef {(err?: null | Error, result?: null | ResolveRequest) => void} InnerCallback */
+/**
+ * @param {Resolver} resolver resolver
+ * @param {CompiledAliasOptions} options compiled options
+ * @param {ResolveStepHook} target target
+ * @param {ResolveRequest} request request
+ * @param {ResolveContext} resolveContext resolve context
+ * @param {InnerCallback} callback callback
+ * @returns {void}
+ */
+declare function aliasResolveHandler(
+	resolver: Resolver,
+	options: CompiledAliasOptions,
+	target: ResolveStepHook,
+	request: ResolveRequest,
+	resolveContext: ResolveContext,
+	callback: InnerCallback,
+): void;

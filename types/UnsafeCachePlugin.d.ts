@@ -1,5 +1,10 @@
 export = UnsafeCachePlugin;
 declare class UnsafeCachePlugin {
+	source: string | ResolveStepHook;
+	filterPredicate: (request: ResolveRequest) => boolean;
+	withContext: boolean;
+	cache: Cache;
+	target: string | ResolveStepHook;
 	/**
 	 * @param {string | ResolveStepHook} source source
 	 * @param {(request: ResolveRequest) => boolean} filterPredicate filterPredicate
@@ -8,27 +13,17 @@ declare class UnsafeCachePlugin {
 	 * @param {string | ResolveStepHook} target target
 	 */
 	constructor(
-		source: string | Resolver.ResolveStepHook,
-		filterPredicate: (request: Resolver.ResolveRequest) => boolean,
+		source: string | ResolveStepHook,
+		filterPredicate: (request: ResolveRequest) => boolean,
 		cache: Cache,
 		withContext: boolean,
-		target: string | Resolver.ResolveStepHook,
+		target: string | ResolveStepHook,
 	);
-	source: string | Resolver.ResolveStepHook;
-	filterPredicate: (request: Resolver.ResolveRequest) => boolean;
-	withContext: boolean;
-	cache: Cache;
-	target: string | Resolver.ResolveStepHook;
 	/**
 	 * @param {Resolver} resolver the resolver
 	 * @returns {void}
 	 */
 	apply(resolver: Resolver): void;
 }
-declare namespace UnsafeCachePlugin {
-	export { Cache };
-}
 import type Resolver from "./Resolver.js";
-type Cache = {
-	[k: string]: undefined | Resolver.ResolveRequest | Resolver.ResolveRequest[];
-};
+import type { Cache, ResolveRequest, ResolveStepHook } from "./types.js";

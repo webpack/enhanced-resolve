@@ -1,5 +1,31 @@
 export = PackageMapPlugin;
+/**
+ * Resolves bare specifiers through a Node.js package map instead of walking
+ * `node_modules`: the importing package's `dependencies` table names the
+ * package id to use, and that entry's location is handed to the regular
+ * resolution pipeline to finish the job (`exports`, `main`, extensions...).
+ *
+ * The importing package is taken from an explicit package id when the caller
+ * propagates one (`context.packageId`, or `packageId` carried over from a
+ * previous result) and located by path otherwise. Two situations are hard
+ * errors rather than a miss, because guessing would silently resolve to the
+ * wrong package: the importer sitting outside every mapped package, and
+ * several package entries sharing the importer's location. A specifier that is
+ * simply absent from `dependencies` is reported as unresolved, and no
+ * `node_modules` fallback is attempted.
+ * @experimental Package maps are stability 1 (experimental) in Node.js and are
+ * only reachable there behind `--experimental-package-map`. This plugin tracks
+ * that specification and may change with it, including in a patch release.
+ */
 declare class PackageMapPlugin {
+	source: string | ResolveStepHook;
+	options: PackageMapOptions;
+	symlinks: boolean;
+	target: string | ResolveStepHook;
+	/** @type {PackageMap | undefined} */
+	_packageMap: PackageMap | undefined;
+	/** @type {PackageMapCallback[] | undefined} */
+	_pending: PackageMapCallback[] | undefined;
 	/**
 	 * @param {string | ResolveStepHook} source source
 	 * @param {PackageMapOptions} options package map options
@@ -7,19 +33,11 @@ declare class PackageMapPlugin {
 	 * @param {string | ResolveStepHook} target target
 	 */
 	constructor(
-		source: string | Resolver.ResolveStepHook,
+		source: string | ResolveStepHook,
 		options: PackageMapOptions,
 		symlinks: boolean,
-		target: string | Resolver.ResolveStepHook,
+		target: string | ResolveStepHook,
 	);
-	source: string | Resolver.ResolveStepHook;
-	options: PackageMapOptions;
-	symlinks: boolean;
-	target: string | Resolver.ResolveStepHook;
-	/** @type {PackageMap | undefined} */
-	_packageMap: PackageMap | undefined;
-	/** @type {PackageMapCallback[] | undefined} */
-	_pending: PackageMapCallback[] | undefined;
 	/**
 	 * Read and parse the configuration file once, queueing every request that
 	 * arrives while the read is in flight so a cold start does not re-read the
@@ -31,7 +49,7 @@ declare class PackageMapPlugin {
 	 */
 	_getPackageMap(
 		resolver: Resolver,
-		resolveContext: Resolver.ResolveContext,
+		resolveContext: ResolveContext,
 		callback: PackageMapCallback,
 	): void;
 	/**
@@ -54,20 +72,11 @@ declare class PackageMapPlugin {
 	 */
 	apply(resolver: Resolver): void;
 }
-declare namespace PackageMapPlugin {
-	export { PackageMapOptions, PackageMapCallback };
-}
 import type Resolver from "./Resolver.js";
+import type {
+	PackageMapCallback,
+	PackageMapOptions,
+	ResolveContext,
+	ResolveStepHook,
+} from "./types.js";
 import type { PackageMap } from "./util/packageMap.js";
-type PackageMapOptions = {
-	/**
-	 * absolute path of the configuration file, read lazily when `packages` is not given
-	 */
-	configFile: string;
-	/**
-	 * an already-parsed `packages` object, used instead of reading `configFile`
-	 */
-	packages: PackageMapPackages | null;
-};
-type PackageMapCallback = (err: Error | null, packageMap?: PackageMap) => void;
-import type { PackageMapPackages } from "./util/packageMap.js";

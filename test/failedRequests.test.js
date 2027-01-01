@@ -34,10 +34,10 @@ const entry = (parent) => {
 
 /**
  * @param {Record<string | symbol, unknown>} fields extra request fields
- * @returns {import("../lib/Resolver").ResolveRequest} request
+ * @returns {import("../lib/types").ResolveRequest} request
  */
 const request = (fields = {}) =>
-	/** @type {import("../lib/Resolver").ResolveRequest} */ ({
+	/** @type {import("../lib/types").ResolveRequest} */ ({
 		path: "/p",
 		request: "./b",
 		...fields,
@@ -45,7 +45,7 @@ const request = (fields = {}) =>
 
 /**
  * @param {import("../lib/util/failedRequests").StackNode} tip caller
- * @param {import("../lib/Resolver").ResolveRequest} failed failed request
+ * @param {import("../lib/types").ResolveRequest} failed failed request
  * @param {boolean=} tooDeep whether the failure hit the depth limit
  * @returns {import("../lib/util/failedRequests").FailedRequests} state
  */

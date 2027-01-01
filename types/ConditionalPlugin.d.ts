@@ -1,5 +1,12 @@
 export = ConditionalPlugin;
+/** @import Resolver from "./Resolver.js" */
+/** @import { ResolveRequest, ResolveStepHook } from "./types.js" */
 declare class ConditionalPlugin {
+	source: string | ResolveStepHook;
+	test: Partial<ResolveRequest>;
+	message: string | null;
+	allowAlternatives: boolean;
+	target: string | ResolveStepHook;
 	/**
 	 * @param {string | ResolveStepHook} source source
 	 * @param {Partial<ResolveRequest>} test compare object
@@ -8,17 +15,12 @@ declare class ConditionalPlugin {
 	 * @param {string | ResolveStepHook} target target
 	 */
 	constructor(
-		source: string | Resolver.ResolveStepHook,
-		test: Partial<Resolver.ResolveRequest>,
+		source: string | ResolveStepHook,
+		test: Partial<ResolveRequest>,
 		message: string | null,
 		allowAlternatives: boolean,
-		target: string | Resolver.ResolveStepHook,
+		target: string | ResolveStepHook,
 	);
-	source: string | Resolver.ResolveStepHook;
-	test: Partial<Resolver.ResolveRequest>;
-	message: string | null;
-	allowAlternatives: boolean;
-	target: string | Resolver.ResolveStepHook;
 	/**
 	 * @param {Resolver} resolver the resolver
 	 * @returns {void}
@@ -26,3 +28,4 @@ declare class ConditionalPlugin {
 	apply(resolver: Resolver): void;
 }
 import type Resolver from "./Resolver.js";
+import type { ResolveRequest, ResolveStepHook } from "./types.js";

@@ -1,3 +1,5 @@
+export { createListedLstat };
+import type { FileSystem, IStats } from "../types.js";
 export type LstatCallback = (
 	err: NodeJS.ErrnoException | null,
 	stats?: IStats,
@@ -68,12 +70,10 @@ export type Directory = {
  * @param {FileSystem} fileSystem file system
  * @returns {{ lstat: Lstat, stat: Lstat, release: () => void } | undefined} the functions and one that drops the listings, `undefined` when listings can't be trusted
  */
-export function createListedLstat(fileSystem: FileSystem):
+declare const createListedLstat: (fileSystem: FileSystem) =>
 	| {
 			lstat: Lstat;
 			stat: Lstat;
 			release: () => void;
 	  }
 	| undefined;
-import type { IStats } from "../Resolver.js";
-import type { FileSystem } from "../Resolver.js";
