@@ -1,5 +1,33 @@
 # enhanced-resolve
 
+## 5.28.0
+
+### Minor Changes
+
+- Moved shared types, so that every TypeScript version accepts the published declarations. Types exported by `enhanced-resolve` are unchanged; deep imports such as `enhanced-resolve/types/Resolver` have to use the new place, mostly `enhanced-resolve/types/ResolverFactory` and `enhanced-resolve/types/util/fs`. The internal types `FunctionReturning`, `GetPathsResult`, `Iterator`, `MainFieldRequest` and `StripJsonCommentsOptions` are no longer exported. (by [@alexander-akait](https://github.com/alexander-akait) in [#764](https://github.com/webpack/enhanced-resolve/pull/764))
+
+### Patch Changes
+
+- Answer missing files from one directory listing instead of an `lstat` each, while the directory is unchanged. (by [@bjohansebas](https://github.com/bjohansebas) in [#756](https://github.com/webpack/enhanced-resolve/pull/756))
+
+- Answer `stat` of missing files from the directory listing too, and check the listing without blocking on slow disks. (by [@alexander-akait](https://github.com/alexander-akait) in [#761](https://github.com/webpack/enhanced-resolve/pull/761))
+
+- Purge cache entries by path prefix faster, checking the length and last character before comparing the whole path. (by [@alexander-akait](https://github.com/alexander-akait) in [#754](https://github.com/webpack/enhanced-resolve/pull/754))
+
+- Reuse cached description file and symlink lookups for files of one directory. (by [@alexander-akait](https://github.com/alexander-akait) in [#757](https://github.com/webpack/enhanced-resolve/pull/757))
+
+- Check symlinks with lstat so files that are not links skip readlink. (by [@bjohansebas](https://github.com/bjohansebas) in [#748](https://github.com/webpack/enhanced-resolve/pull/748))
+
+- Read and look up files with the sync file system methods in `CachedInputFileSystem` as long as the disk answers fast. (by [@alexander-akait](https://github.com/alexander-akait) in [#762](https://github.com/webpack/enhanced-resolve/pull/762))
+
+- Apply tsconfig references to everything they include: files outside of the config's directory, a `baseUrl` without `paths`, and single files with `cacheWithContext: true`. (by [@alexander-akait](https://github.com/alexander-akait) in [#760](https://github.com/webpack/enhanced-resolve/pull/760))
+
+- Load tsconfig references that name a config file, such as `./tsconfig.app.json`, and apply their `paths` to the directories they include and the main config does not. (by [@alexander-akait](https://github.com/alexander-akait) in [#759](https://github.com/webpack/enhanced-resolve/pull/759))
+
+- Use tsconfig `"*"` paths whose target is not a directory, such as `./src/*/index`. (by [@alexander-akait](https://github.com/alexander-akait) in [#760](https://github.com/webpack/enhanced-resolve/pull/760))
+
+- Apply a tsconfig loaded through a symlink to the files at its real path too. (by [@alexander-akait](https://github.com/alexander-akait) in [#760](https://github.com/webpack/enhanced-resolve/pull/760))
+
 ## 5.27.3
 
 ### Patch Changes
