@@ -179,9 +179,9 @@ A third job runs `npm run benchmark:walltime` in `walltime` mode on one of
 CodSpeed's own machines, a
 [macro runner](https://codspeed.io/docs/features/macro-runners), because times
 from GitHub's shared runners vary too much to compare. Its minutes are paid from
-the organization's CodSpeed credits. As this repository is public, an
-organization owner must allow public repositories once in **Organization
-Settings → Actions → Runner groups → Default**; until then the job stays queued.
+the organization's CodSpeed credits. As this repository is public, the
+organization has to allow public repositories in **Organization Settings →
+Actions → Runner groups → Default**; without it the job stays queued.
 
 Authentication is via the `CODSPEED_TOKEN` repo secret. Both `CODSPEED_TOKEN`
 and CodSpeed repo enablement must be configured by a repo admin once — see

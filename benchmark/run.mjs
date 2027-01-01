@@ -114,6 +114,8 @@ const rows = bench.tasks.map((task) => {
 	return {
 		name: task.name,
 		"ops/s": tp?.mean?.toFixed(2) ?? "n/a",
+		// What CodSpeed compares in `walltime` mode
+		"min (ms)": lat?.min?.toFixed(4) ?? "n/a",
 		"mean (ms)": lat?.mean?.toFixed(4) ?? "n/a",
 		"p99 (ms)": lat?.p99?.toFixed(4) ?? "n/a",
 		"rme (%)": lat?.rme?.toFixed(2) ?? "n/a",
