@@ -209,15 +209,17 @@ declare class TsconfigPathsPlugin {
 import type Resolver from "./Resolver.js";
 import type {
 	BuildInputs,
-	Context,
-	JsonObject,
 	ReferencedProject,
-	ResolveContext,
-	ResolveRequest,
-	ResolveStepHook,
 	Tsconfig,
 	TsconfigPathsData,
 	TsconfigPathsMap,
 	TsconfigReference,
-} from "./types.js";
-import type { TsconfigOptions } from "./ResolverFactory.js";
+} from "./util/tsconfigFiles.js";
+import type {
+	Context,
+	ResolveContext,
+	ResolveRequest,
+	ResolveStepHook,
+	TsconfigOptions,
+} from "./ResolverFactory.js";
+import type { JsonObject } from "./util/fs.js";

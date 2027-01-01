@@ -11,7 +11,7 @@ const { processExportsField } = require("../lib/util/entrypoints");
 const { PATH_CACHE_LIMIT, createCachedBasename } = require("../lib/util/path");
 const { describe, it } = require("./_runner");
 
-/** @import { TsconfigPathsData, TsconfigPathsMap } from "../lib/types.js" */
+/** @import { TsconfigPathsData, TsconfigPathsMap } from "../lib/util/tsconfigFiles.js" */
 
 const { getPathsCached } = getPaths;
 
@@ -35,17 +35,17 @@ describe("cache limits", () => {
 		const fileSystem = {};
 		const first = path.join(missing, "d0");
 		const { paths } = getPathsCached(
-			/** @type {import("../lib/types").FileSystem} */ (fileSystem),
+			/** @type {import("../lib/util/fs").FileSystem} */ (fileSystem),
 			first,
 		);
 		for (let i = 1; i <= PATH_CACHE_LIMIT; i++) {
 			getPathsCached(
-				/** @type {import("../lib/types").FileSystem} */ (fileSystem),
+				/** @type {import("../lib/util/fs").FileSystem} */ (fileSystem),
 				path.join(missing, `d${i}`),
 			);
 		}
 		const reloaded = getPathsCached(
-			/** @type {import("../lib/types").FileSystem} */ (fileSystem),
+			/** @type {import("../lib/util/fs").FileSystem} */ (fileSystem),
 			first,
 		);
 		// A new array shows the cache started over

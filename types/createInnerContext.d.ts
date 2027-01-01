@@ -1,5 +1,5 @@
 export = createInnerContext;
-/** @import { ResolveContext } from "./types.js" */
+/** @import { ResolveContext } from "./ResolverFactory.js" */
 /**
  * Build the `ResolveContext` passed into the next hook in the chain.
  *
@@ -22,4 +22,4 @@ declare function createInnerContext(
 	stack: ResolveContext["stack"],
 	message: null | string,
 ): ResolveContext;
-import type { ResolveContext } from "./types.js";
+import type { ResolveContext } from "./ResolverFactory.js";

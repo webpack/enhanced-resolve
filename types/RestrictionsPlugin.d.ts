@@ -1,6 +1,6 @@
 export = RestrictionsPlugin;
 /** @import Resolver from "./Resolver.js" */
-/** @import { ResolveStepHook, Restriction } from "./types.js" */
+/** @import { ResolveStepHook, Restriction } from "./ResolverFactory.js" */
 declare class RestrictionsPlugin {
 	source: string | ResolveStepHook;
 	restrictions: Set<string | RegExp>;
@@ -21,4 +21,4 @@ declare class RestrictionsPlugin {
 	apply(resolver: Resolver): void;
 }
 import type Resolver from "./Resolver.js";
-import type { ResolveStepHook, Restriction } from "./types.js";
+import type { ResolveStepHook, Restriction } from "./ResolverFactory.js";

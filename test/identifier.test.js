@@ -277,7 +277,7 @@ describe("identifier", () => {
 		// loses a field, this test will fail — update ParsePlugin to match.
 		it("should return exactly the expected keys", () => {
 			const resolver = createResolver({
-				fileSystem: /** @type {import("../lib/types").FileSystem} */ ({}),
+				fileSystem: /** @type {import("../lib/util/fs").FileSystem} */ ({}),
 			});
 			const parsed = resolver.parse("foo");
 			const keys = Object.keys(parsed).sort();

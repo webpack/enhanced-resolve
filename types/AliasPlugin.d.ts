@@ -35,4 +35,5 @@ declare class AliasPlugin {
 	apply(resolver: Resolver): void;
 }
 import type Resolver from "./Resolver.js";
-import type { AliasOption, ResolveStepHook } from "./types.js";
+import type { AliasOption } from "./AliasUtils.js";
+import type { ResolveStepHook } from "./ResolverFactory.js";

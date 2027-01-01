@@ -214,8 +214,9 @@ describe("package map", () => {
 					path.resolve(fixture, "vendor/component-v2/index.js"),
 				);
 				assert.strictEqual(
-					/** @type {import("../lib/types").ResolveRequest} */ (request)
-						.packageId,
+					/** @type {import("../lib/ResolverFactory").ResolveRequest} */ (
+						request
+					).packageId,
 					"component-v2",
 				);
 				done();
@@ -360,7 +361,7 @@ describe("package map", () => {
 			it(`should reject ${name}`, () => {
 				const err = catchError(() =>
 					parsePackageMap(
-						/** @type {import("../lib/types").JsonObject} */ (data),
+						/** @type {import("../lib/util/fs").JsonObject} */ (data),
 						configFile,
 					),
 				);
@@ -456,7 +457,7 @@ describe("package map", () => {
 			const resolver = resolve.create({
 				packageMap: configFile,
 				fileSystem:
-					/** @type {import("../lib/types").FileSystem} */
+					/** @type {import("../lib/util/fs").FileSystem} */
 					(/** @type {unknown} */ (fileSystem)),
 			});
 
@@ -782,7 +783,7 @@ describePosix("package map edge cases", () => {
 
 	describe("when applied to a custom hook", () => {
 		/**
-		 * @param {Partial<import("../lib/types").ResolveRequest>} request request
+		 * @param {Partial<import("../lib/ResolverFactory").ResolveRequest>} request request
 		 * @param {(err: Error | null | undefined, result: unknown) => void} callback callback
 		 */
 		const run = (request, callback) => {
@@ -796,7 +797,9 @@ describePosix("package map edge cases", () => {
 			).apply(resolver);
 			resolver.doResolve(
 				resolver.ensureHook("package-map-test"),
-				/** @type {import("../lib/types").ResolveRequest} */ (request),
+				/** @type {import("../lib/ResolverFactory").ResolveRequest} */ (
+					request
+				),
 				null,
 				{},
 				callback,

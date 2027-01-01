@@ -1,6 +1,6 @@
 export = ExtensionAliasPlugin;
 /** @import Resolver from "./Resolver.js" */
-/** @import { ExtensionAliasOption, ResolveRequest, ResolveStepHook } from "./types.js" */
+/** @import { ExtensionAliasOption, ResolveRequest, ResolveStepHook } from "./ResolverFactory.js" */
 declare class ExtensionAliasPlugin {
 	source: string | ResolveStepHook;
 	options: ExtensionAliasOption;
@@ -22,4 +22,7 @@ declare class ExtensionAliasPlugin {
 	apply(resolver: Resolver): void;
 }
 import type Resolver from "./Resolver.js";
-import type { ExtensionAliasOption, ResolveStepHook } from "./types.js";
+import type {
+	ExtensionAliasOption,
+	ResolveStepHook,
+} from "./ResolverFactory.js";

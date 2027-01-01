@@ -3998,7 +3998,7 @@ describe("TsconfigPathsPlugin rare paths", () => {
 	const create = (files, tsconfig, options = {}) => {
 		const volume = Volume.fromJSON(files);
 		const cachedFs = new CachedInputFileSystem(
-			/** @type {import("../lib/types").BaseFileSystem} */ (
+			/** @type {import("../lib/util/fs").BaseFileSystem} */ (
 				/** @type {unknown} */ (volume)
 			),
 			60000,

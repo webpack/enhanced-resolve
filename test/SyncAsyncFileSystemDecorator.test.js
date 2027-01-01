@@ -7,7 +7,7 @@ const path = require("path");
 const SyncAsyncFileSystemDecorator = require("../lib/SyncAsyncFileSystemDecorator");
 const { after, before, describe, it } = require("./_runner");
 
-/** @import { SyncFileSystem } from "../lib/types.js" */
+/** @import { SyncFileSystem } from "../lib/util/fs.js" */
 
 const fixtures = path.join(__dirname, "fixtures");
 const file = path.join(fixtures, "abc.txt");

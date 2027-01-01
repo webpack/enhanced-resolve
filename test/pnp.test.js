@@ -506,7 +506,7 @@ describe("pnp", () => {
 				fileSystem: nodeFileSystem,
 			});
 			const { pnpApi } =
-				/** @type {{ pnpApi: import("../lib/types").PnpApiImpl }} */ (
+				/** @type {{ pnpApi: import("../lib/ResolverFactory").PnpApiImpl }} */ (
 					/** @type {unknown} */ (resolver.options)
 				);
 			assert.strictEqual(
@@ -543,7 +543,7 @@ describe("pnp edge cases", () => {
 
 	/**
 	 * @param {Record<string, string | null>} map unqualified path per request, `null` for unmanaged
-	 * @returns {import("../lib/types").PnpApiImpl} pnp API
+	 * @returns {import("../lib/ResolverFactory").PnpApiImpl} pnp API
 	 */
 	const createPnpApi = (map) => ({
 		resolveToUnqualified: (request) =>
@@ -552,7 +552,7 @@ describe("pnp edge cases", () => {
 
 	/**
 	 * @param {Record<string, string>} files files
-	 * @param {import("../lib/types").PnpApiImpl} pnpApi pnp API
+	 * @param {import("../lib/ResolverFactory").PnpApiImpl} pnpApi pnp API
 	 * @returns {import("../lib/Resolver")} resolver
 	 */
 	const createResolver = (files, pnpApi) =>

@@ -1,6 +1,6 @@
 export = PnpPlugin;
 /** @import Resolver from "./Resolver.js" */
-/** @import { PnpApiImpl, ResolveRequest, ResolveStepHook } from "./types.js" */
+/** @import { PnpApiImpl, ResolveRequest, ResolveStepHook } from "./ResolverFactory.js" */
 declare class PnpPlugin {
 	source: string | ResolveStepHook;
 	pnpApi: PnpApiImpl;
@@ -25,4 +25,4 @@ declare class PnpPlugin {
 	apply(resolver: Resolver): void;
 }
 import type Resolver from "./Resolver.js";
-import type { PnpApiImpl, ResolveStepHook } from "./types.js";
+import type { PnpApiImpl, ResolveStepHook } from "./ResolverFactory.js";

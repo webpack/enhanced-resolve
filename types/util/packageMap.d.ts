@@ -1,7 +1,21 @@
 export { createError };
 export { findPackageIds };
 export { parsePackageMap };
-import type { JsonObject } from "../types.js";
+import type { JsonObject } from "./fs.js";
+export type PackageMapOptions = {
+	/**
+	 * absolute path of the configuration file, read lazily when `packages` is not given
+	 */
+	configFile: string;
+	/**
+	 * an already-parsed `packages` object, used instead of reading `configFile`
+	 */
+	packages: PackageMapPackages | null;
+};
+export type PackageMapCallback = (
+	err: Error | null,
+	packageMap?: PackageMap,
+) => void;
 export type PackageMapDependencies = {
 	[specifier: string]: string;
 };
@@ -51,7 +65,13 @@ export type PackageMap = {
 		ids: string[];
 	}[];
 };
-/** @import { JsonObject } from "../types.js" */
+/** @import { JsonObject } from "./fs.js" */
+/**
+ * @typedef {object} PackageMapOptions
+ * @property {string} configFile absolute path of the configuration file, read lazily when `packages` is not given
+ * @property {PackageMapPackages | null} packages an already-parsed `packages` object, used instead of reading `configFile`
+ */
+/** @typedef {(err: Error | null, packageMap?: PackageMap) => void} PackageMapCallback */
 /** @typedef {{ [specifier: string]: string }} PackageMapDependencies */
 /**
  * A single entry of the configuration file's `packages` object.

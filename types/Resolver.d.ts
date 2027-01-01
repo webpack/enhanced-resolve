@@ -1,17 +1,16 @@
 export = Resolver;
 import type {
 	Context,
-	FileSystem,
 	KnownHooks,
-	ParsedIdentifier,
-	PathCacheFunctions,
 	ResolveCallback,
 	ResolveContext,
+	ResolveOptions,
 	ResolveRequest,
 	ResolveStepHook,
-} from "./types.js";
-import type { ResolveOptions } from "./ResolverFactory.js";
-/** @import { ResolveOptions } from "./ResolverFactory.js" */
+} from "./ResolverFactory.js";
+import type { FileSystem } from "./util/fs.js";
+import type { ParsedIdentifier } from "./util/identifier.js";
+import type { PathCacheFunctions } from "./util/path.js";
 /**
  * Singly-linked stack entry that also exposes a Set-like API
  * (`has`, `size`, iteration). Each `doResolve` call prepends a new

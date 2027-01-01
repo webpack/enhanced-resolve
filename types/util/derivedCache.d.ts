@@ -1,7 +1,7 @@
 export { getDerivedCache };
 export { setDerivedCache };
 export { setSyncCall };
-import type { FileSystem, SyncFileSystem } from "../types.js";
+import type { FileSystem, SyncFileSystem } from "./fs.js";
 export type DerivedCache<T> = {
 	/**
 	 * grows whenever cached results are dropped

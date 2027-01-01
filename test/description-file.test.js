@@ -15,7 +15,7 @@ const nodeFileSystem = new CachedInputFileSystem(fs, 4000);
 /**
  * Wrap a graceful-fs-style file system to drop `readJson`, forcing the
  * resolver to go through the JSONC parsing fallback path.
- * @returns {import("../lib/types").FileSystem} filesystem without readJson
+ * @returns {import("../lib/util/fs").FileSystem} filesystem without readJson
  */
 function fsWithoutReadJson() {
 	return /** @type {any} */ ({

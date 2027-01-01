@@ -4,12 +4,12 @@ declare const _exports: {
 };
 export = _exports;
 import type Resolver from "./Resolver.js";
+import type { InnerCallback } from "./AliasUtils.js";
 import type {
-	InnerCallback,
 	ResolveContext,
 	ResolveRequest,
 	ResolveStepHook,
-} from "./types.js";
+} from "./ResolverFactory.js";
 /**
  * Looks for the request in each of `addrs`, which are absolute directories.
  * @param {Resolver} resolver resolver
