@@ -720,7 +720,9 @@ describePosix("package map edge cases", () => {
 	 */
 	const createMemResolver = (files, options = {}) =>
 		resolve.ResolverFactory.createResolver({
-			fileSystem: Volume.fromJSON(files),
+			fileSystem: /** @type {import("../").FileSystem} */ (
+				/** @type {unknown} */ (Volume.fromJSON(files))
+			),
 			useSyncFileSystemCalls: true,
 			packageMap: {
 				configFile: "/map.json",

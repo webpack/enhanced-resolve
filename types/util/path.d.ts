@@ -46,9 +46,9 @@ export const deprecatedInvalidSegmentRegEx: RegExp;
 export function dirname(maybePath: string): string;
 /**
  * @param {string} maybePath a path
- * @returns {PathType} type of path
+ * @returns {number} type of path
  */
-export function getType(maybePath: string): PathType;
+export function getType(maybePath: string): number;
 export const invalidSegmentRegEx: RegExp;
 /**
  * Whether a string names a `file:` URL rather than a path. The scheme has to

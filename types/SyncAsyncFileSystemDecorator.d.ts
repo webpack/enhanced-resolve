@@ -1,13 +1,7 @@
 export = SyncAsyncFileSystemDecorator;
-/**
- * @param {SyncFileSystem} fs file system implementation
- * @constructor
- */
-declare function SyncAsyncFileSystemDecorator(fs: SyncFileSystem): void;
 declare class SyncAsyncFileSystemDecorator {
 	/**
 	 * @param {SyncFileSystem} fs file system implementation
-	 * @constructor
 	 */
 	constructor(fs: SyncFileSystem);
 	fs: SyncFileSystem;

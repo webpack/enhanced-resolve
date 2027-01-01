@@ -131,8 +131,11 @@ declare class CacheBackend {
 	_levels: Set<string>[];
 	_currentLevel: number;
 	_tickInterval: number;
-	/** @type {STORAGE_MODE_IDLE | STORAGE_MODE_SYNC | STORAGE_MODE_ASYNC} */
-	_mode: 0 | 1 | 2;
+	/** @type {typeof STORAGE_MODE_IDLE | typeof STORAGE_MODE_SYNC | typeof STORAGE_MODE_ASYNC} */
+	_mode:
+		| typeof STORAGE_MODE_IDLE
+		| typeof STORAGE_MODE_SYNC
+		| typeof STORAGE_MODE_ASYNC;
 	/** @type {NodeJS.Timeout | undefined} */
 	_timeout: NodeJS.Timeout | undefined;
 	/** @type {number | undefined} */
@@ -238,5 +241,8 @@ type Provide = (
 ) => void;
 import type { PathLike } from "./Resolver.js";
 import type { PathOrFileDescriptor } from "./Resolver.js";
+declare const STORAGE_MODE_IDLE: 0;
+declare const STORAGE_MODE_SYNC: 1;
+declare const STORAGE_MODE_ASYNC: 2;
 import type { FileSystem } from "./Resolver.js";
 import type { SyncFileSystem } from "./Resolver.js";

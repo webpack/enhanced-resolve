@@ -289,7 +289,6 @@ describe("unsafe-cache", () => {
 		it("passes through without caching when cachePredicate returns false", (t, done) => {
 			const cache = {};
 			const cachedResolve = resolve.create({
-				// @ts-expect-error for tests
 				unsafeCache: cache,
 				cachePredicate: () => false,
 			});
@@ -304,7 +303,6 @@ describe("unsafe-cache", () => {
 		it("returns a poisoned cache entry on a re-resolve (non-array branch)", (t, done) => {
 			const cache = {};
 			const cachedResolve = resolve.create({
-				// @ts-expect-error for tests
 				unsafeCache: cache,
 			});
 			cachedResolve(fixtures, "./a.js", (err) => {
@@ -333,7 +331,9 @@ describe("unsafe-cache edge cases", () => {
 	 */
 	const createResolver = (files, cache, options = {}) =>
 		resolve.ResolverFactory.createResolver({
-			fileSystem: Volume.fromJSON(files),
+			fileSystem: /** @type {import("../").FileSystem} */ (
+				/** @type {unknown} */ (Volume.fromJSON(files))
+			),
 			useSyncFileSystemCalls: true,
 			unsafeCache: cache,
 			...options,
