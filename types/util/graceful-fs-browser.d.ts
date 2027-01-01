@@ -1,3 +1,18 @@
+declare const _exports: {
+	lstat: typeof unavailable;
+	lstatSync: typeof unavailable;
+	readFile: typeof unavailable;
+	readFileSync: typeof unavailable;
+	readdir: typeof unavailable;
+	readdirSync: typeof unavailable;
+	readlink: typeof unavailable;
+	readlinkSync: typeof unavailable;
+	realpath: typeof unavailable;
+	realpathSync: typeof unavailable;
+	stat: typeof unavailable;
+	statSync: typeof unavailable;
+};
+export = _exports;
 /**
  * Takes the arguments its callers pass - `readFile(path, callback)` and the
  * rest - so the declaration describes a call that actually compiles, even
@@ -5,18 +20,4 @@
  * @param {...unknown} _args arguments, ignored
  * @returns {never} always throws
  */
-declare function unavailable(..._args: unknown[]): never;
-export {
-	unavailable as lstat,
-	unavailable as lstatSync,
-	unavailable as readFile,
-	unavailable as readFileSync,
-	unavailable as readdir,
-	unavailable as readdirSync,
-	unavailable as readlink,
-	unavailable as readlinkSync,
-	unavailable as realpath,
-	unavailable as realpathSync,
-	unavailable as stat,
-	unavailable as statSync,
-};
+declare const unavailable: (..._args: unknown[]) => never;

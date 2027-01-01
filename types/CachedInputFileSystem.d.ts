@@ -1,32 +1,41 @@
 export = CachedInputFileSystem;
+declare namespace CachedInputFileSystem {
+	export {
+		BaseFileSystem,
+		FileSystemCallback,
+		EXPECTED_FUNCTION,
+		EXPECTED_ANY,
+		Provide,
+	};
+}
 declare class CachedInputFileSystem {
+	fileSystem: BaseFileSystem;
+	_lstatBackend: CacheBackend | OperationMergerBackend;
+	lstat: import("./Resolver.js").LStat | undefined;
+	lstatSync: import("./Resolver.js").LStatSync | undefined;
+	_statBackend: CacheBackend | OperationMergerBackend;
+	stat: import("./Resolver.js").Stat;
+	statSync: import("./Resolver.js").StatSync;
+	_readdirBackend: CacheBackend | OperationMergerBackend;
+	readdir: import("./Resolver.js").Readdir;
+	readdirSync: import("./Resolver.js").ReaddirSync;
+	_readFileBackend: CacheBackend | OperationMergerBackend;
+	readFile: import("./Resolver.js").ReadFile;
+	readFileSync: import("./Resolver.js").ReadFileSync;
+	_readJsonBackend: CacheBackend | OperationMergerBackend;
+	readJson: import("./Resolver.js").ReadJson | undefined;
+	readJsonSync: import("./Resolver.js").ReadJsonSync | undefined;
+	_readlinkBackend: CacheBackend | OperationMergerBackend;
+	readlink: import("./Resolver.js").Readlink;
+	readlinkSync: import("./Resolver.js").ReadlinkSync;
+	_realpathBackend: CacheBackend | OperationMergerBackend;
+	realpath: import("./Resolver.js").RealPath | undefined;
+	realpathSync: import("./Resolver.js").RealPathSync | undefined;
 	/**
 	 * @param {BaseFileSystem} fileSystem file system
 	 * @param {number} duration duration in ms files are cached
 	 */
 	constructor(fileSystem: BaseFileSystem, duration: number);
-	fileSystem: BaseFileSystem;
-	_lstatBackend: OperationMergerBackend | CacheBackend;
-	lstat: import("./Resolver.js").LStat | undefined;
-	lstatSync: import("./Resolver.js").LStatSync | undefined;
-	_statBackend: OperationMergerBackend | CacheBackend;
-	stat: import("./Resolver.js").Stat;
-	statSync: import("./Resolver.js").StatSync;
-	_readdirBackend: OperationMergerBackend | CacheBackend;
-	readdir: import("./Resolver.js").Readdir;
-	readdirSync: import("./Resolver.js").ReaddirSync;
-	_readFileBackend: OperationMergerBackend | CacheBackend;
-	readFile: import("./Resolver.js").ReadFile;
-	readFileSync: import("./Resolver.js").ReadFileSync;
-	_readJsonBackend: OperationMergerBackend | CacheBackend;
-	readJson: import("./Resolver.js").ReadJson | undefined;
-	readJsonSync: import("./Resolver.js").ReadJsonSync | undefined;
-	_readlinkBackend: OperationMergerBackend | CacheBackend;
-	readlink: import("./Resolver.js").Readlink;
-	readlinkSync: import("./Resolver.js").ReadlinkSync;
-	_realpathBackend: OperationMergerBackend | CacheBackend;
-	realpath: import("./Resolver.js").RealPath | undefined;
-	realpathSync: import("./Resolver.js").RealPathSync | undefined;
 	/**
 	 * @param {(string | Buffer | URL | number | (string | URL | Buffer | number)[] | Set<string | URL | Buffer | number>)=} what what to purge
 	 * @param {{ exact?: boolean, readdirPrefix?: boolean }=} options options; `exact: true` removes only cache entries whose key matches `what` exactly instead of any entry whose key starts with `what`; with `exact: true`, `readdirPrefix: true` still removes every `readdir` entry whose key starts with `what`, so the listings of directories below a changed directory are dropped while their file stats are kept
@@ -50,26 +59,17 @@ declare class CachedInputFileSystem {
 			| undefined,
 	): void;
 }
-declare namespace CachedInputFileSystem {
-	export {
-		BaseFileSystem,
-		FileSystemCallback,
-		EXPECTED_FUNCTION,
-		EXPECTED_ANY,
-		Provide,
-	};
-}
+import type {
+	FileSystem,
+	PathLike,
+	PathOrFileDescriptor,
+	SyncFileSystem,
+} from "./Resolver.js";
+type BaseFileSystem = FileSystem & SyncFileSystem;
+type FileSystemCallback<T> = import("./Resolver").FileSystemCallback<T>;
+type EXPECTED_FUNCTION = Function;
+type EXPECTED_ANY = any;
 declare class OperationMergerBackend {
-	/**
-	 * @param {EXPECTED_FUNCTION | undefined} provider async method in filesystem
-	 * @param {EXPECTED_FUNCTION | undefined} syncProvider sync method in filesystem
-	 * @param {BaseFileSystem} providerContext call context for the provider methods
-	 */
-	constructor(
-		provider: EXPECTED_FUNCTION | undefined,
-		syncProvider: EXPECTED_FUNCTION | undefined,
-		providerContext: BaseFileSystem,
-	);
 	_provider: Function | undefined;
 	_syncProvider: Function | undefined;
 	_providerContext: BaseFileSystem;
@@ -87,9 +87,27 @@ declare class OperationMergerBackend {
 				options?: object | undefined,
 		  ) => EXPECTED_ANY)
 		| undefined;
+	/**
+	 * @param {EXPECTED_FUNCTION | undefined} provider async method in filesystem
+	 * @param {EXPECTED_FUNCTION | undefined} syncProvider sync method in filesystem
+	 * @param {BaseFileSystem} providerContext call context for the provider methods
+	 */
+	constructor(
+		provider: EXPECTED_FUNCTION | undefined,
+		syncProvider: EXPECTED_FUNCTION | undefined,
+		providerContext: BaseFileSystem,
+	);
 	purge(): void;
 	purgeParent(): void;
 }
+declare const STORAGE_MODE_IDLE = 0;
+declare const STORAGE_MODE_SYNC = 1;
+declare const STORAGE_MODE_ASYNC = 2;
+type Provide = (
+	path: PathLike | PathOrFileDescriptor,
+	options: EXPECTED_ANY,
+	callback: FileSystemCallback<EXPECTED_ANY>,
+) => void;
 /**
  * @callback Provide
  * @param {PathLike | PathOrFileDescriptor} path path
@@ -98,18 +116,6 @@ declare class OperationMergerBackend {
  * @returns {void}
  */
 declare class CacheBackend {
-	/**
-	 * @param {number} duration max cache duration of items
-	 * @param {EXPECTED_FUNCTION | undefined} provider async method
-	 * @param {EXPECTED_FUNCTION | undefined} syncProvider sync method
-	 * @param {BaseFileSystem} providerContext call context for the provider methods
-	 */
-	constructor(
-		duration: number,
-		provider: EXPECTED_FUNCTION | undefined,
-		syncProvider: EXPECTED_FUNCTION | undefined,
-		providerContext: BaseFileSystem,
-	);
 	_duration: number;
 	_provider: Function | undefined;
 	_syncProvider: Function | undefined;
@@ -147,6 +153,18 @@ declare class CacheBackend {
 	_derived: Map<string, EXPECTED_ANY>;
 	/** @type {number} */
 	version: number;
+	/**
+	 * @param {number} duration max cache duration of items
+	 * @param {EXPECTED_FUNCTION | undefined} provider async method
+	 * @param {EXPECTED_FUNCTION | undefined} syncProvider sync method
+	 * @param {BaseFileSystem} providerContext call context for the provider methods
+	 */
+	constructor(
+		duration: number,
+		provider: EXPECTED_FUNCTION | undefined,
+		syncProvider: EXPECTED_FUNCTION | undefined,
+		providerContext: BaseFileSystem,
+	);
 	/**
 	 * @param {PathLike | PathOrFileDescriptor} path path
 	 * @param {EXPECTED_ANY} options options
@@ -227,22 +245,3 @@ declare class CacheBackend {
 	_enterSyncModeWhenIdle(): void;
 	_enterIdleMode(): void;
 }
-type BaseFileSystem = FileSystem & SyncFileSystem;
-/**
- * <T>
- */
-type FileSystemCallback<T> = import("./Resolver").FileSystemCallback<T>;
-type EXPECTED_FUNCTION = Function;
-type EXPECTED_ANY = any;
-type Provide = (
-	path: PathLike | PathOrFileDescriptor,
-	options: EXPECTED_ANY,
-	callback: FileSystemCallback<EXPECTED_ANY>,
-) => void;
-import type { PathLike } from "./Resolver.js";
-import type { PathOrFileDescriptor } from "./Resolver.js";
-declare const STORAGE_MODE_IDLE: 0;
-declare const STORAGE_MODE_SYNC: 1;
-declare const STORAGE_MODE_ASYNC: 2;
-import type { FileSystem } from "./Resolver.js";
-import type { SyncFileSystem } from "./Resolver.js";

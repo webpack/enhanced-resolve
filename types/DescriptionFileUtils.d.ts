@@ -1,27 +1,14 @@
-/**
- * What a walk up from `directory` finds: the description file `info`, or a
- * missing one at `path`, after which it goes on with `next`.
- */
-export type WalkStep =
-	| {
-			directory: string;
-			filename: string;
-			path: string;
-			info: DescriptionFileInfo;
-			next: undefined;
-	  }
-	| {
-			directory: string;
-			filename: string;
-			path: string;
-			info: undefined;
-			next: WalkStep;
-	  };
+export { cachedCdUp };
+export { cdUp };
+export { getField };
+export { loadDescriptionFile };
+import type Resolver from "./Resolver.js";
+import type { JsonObject, JsonValue, ResolveContext } from "./Resolver.js";
 export type DescriptionFileInfo = {
 	/**
 	 * content
 	 */
-	content?: Resolver.JsonObject | undefined;
+	content?: JsonObject | undefined;
 	/**
 	 * path
 	 */
@@ -47,15 +34,8 @@ export type Result = {
 	/**
 	 * content of description file
 	 */
-	content: Resolver.JsonObject;
+	content: JsonObject;
 };
-/**
- * Same as `cdUp`, but hands back the same string for a directory, so the maps
- * keyed by it hash each parent once instead of once per resolve.
- * @param {string} directory directory
- * @returns {string | null} parent directory or null
- */
-export function cachedCdUp(directory: string): string | null;
 /**
  * Walk up one directory. Called once per package-root candidate and once per
  * `described-resolve` (to find the enclosing description file), so it's on
@@ -76,16 +56,29 @@ export function cachedCdUp(directory: string): string | null;
  * @param {string} directory directory
  * @returns {string | null} parent directory or null
  */
-export function cdUp(directory: string): string | null;
+declare function cdUp(directory: string): string | null;
 /**
- * @param {JsonObject} content content
- * @param {string | string[]} field field
- * @returns {JsonValue | undefined} field data
+ * Same as `cdUp`, but hands back the same string for a directory, so the maps
+ * keyed by it hash each parent once instead of once per resolve.
+ * @param {string} directory directory
+ * @returns {string | null} parent directory or null
  */
-export function getField(
-	content: Resolver.JsonObject,
-	field: string | string[],
-): Resolver.JsonValue | undefined;
+declare function cachedCdUp(directory: string): string | null;
+export type WalkStep =
+	| {
+			directory: string;
+			filename: string;
+			path: string;
+			info: DescriptionFileInfo;
+			next: undefined;
+	  }
+	| {
+			directory: string;
+			filename: string;
+			path: string;
+			info: undefined;
+			next: WalkStep;
+	  };
 /**
  * @param {Resolver} resolver resolver
  * @param {string} directory directory
@@ -94,12 +87,20 @@ export function getField(
  * @param {ResolveContext} resolveContext resolveContext
  * @param {ErrorFirstCallback} callback callback
  */
-export function loadDescriptionFile(
+declare function loadDescriptionFile(
 	resolver: Resolver,
 	directory: string,
 	filenames: string[],
 	oldInfo: DescriptionFileInfo | undefined,
-	resolveContext: Resolver.ResolveContext,
+	resolveContext: ResolveContext,
 	callback: ErrorFirstCallback,
 ): void;
-import type Resolver from "./Resolver.js";
+/**
+ * @param {JsonObject} content content
+ * @param {string | string[]} field field
+ * @returns {JsonValue | undefined} field data
+ */
+declare function getField(
+	content: JsonObject,
+	field: string | string[],
+): JsonValue | undefined;

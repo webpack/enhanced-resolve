@@ -1,21 +1,5 @@
-export type CachedJoin = {
-	fn: (rootPath: string, request: string) => string;
-	cache: Map<string, Map<string, string | undefined>>;
-};
-export type CachedDirname = {
-	fn: (maybePath: string) => string;
-	cache: Map<string, string>;
-};
-export type CachedBasename = {
-	fn: (maybePath: string, suffix?: string) => string;
-	cache: Map<string, Map<string | undefined, string | undefined>>;
-};
-export const PATH_CACHE_LIMIT: 16384;
-export type PathType = number;
-/**
- * @enum {number}
- */
-export const PathType: Readonly<{
+export { PATH_CACHE_LIMIT };
+declare const _exported: Readonly<{
 	Empty: 0;
 	Normal: 1;
 	Relative: 2;
@@ -23,52 +7,83 @@ export const PathType: Readonly<{
 	AbsolutePosix: 4;
 	Internal: 5;
 }>;
-/** @typedef {{ fn: (maybePath: string, suffix?: string) => string, cache: Map<string, Map<string | undefined, string | undefined>> }} CachedBasename */
+export { _exported as PathType };
+export { createCachedBasename };
+export { createCachedDirname };
+export { createCachedJoin };
+export { deprecatedInvalidSegmentRegEx };
+export { dirname };
+export { getType };
+export { invalidSegmentRegEx };
+export { isFileURL };
+export { isInside };
+export { isRelativeRequest };
+export { isSubPath };
+export { isWindowsPath };
+export { join };
+export { normalize };
+export { toPath };
+export type PathType = number;
+/** @typedef {number} PathType */
+declare const PathType: Readonly<{
+	Empty: 0;
+	Normal: 1;
+	Relative: 2;
+	AbsoluteWin: 3;
+	AbsolutePosix: 4;
+	Internal: 5;
+}>;
+declare const deprecatedInvalidSegmentRegEx: RegExp;
+declare const invalidSegmentRegEx: RegExp;
 /**
- * @returns {CachedBasename} cached basename
+ * @param {string} maybePath a path
+ * @returns {PathType} type of path
  */
-export function createCachedBasename(): CachedBasename;
-/** @typedef {{ fn: (maybePath: string) => string, cache: Map<string, string> }} CachedDirname */
+declare const getType: (maybePath: string) => PathType;
 /**
- * @returns {CachedDirname} cached dirname
+ * @param {string} maybePath a path
+ * @returns {string} the normalized path
  */
-export function createCachedDirname(): CachedDirname;
-/** @typedef {{ fn: (rootPath: string, request: string) => string, cache: Map<string, Map<string, string | undefined>> }} CachedJoin */
+declare const normalize: (maybePath: string) => string;
 /**
- * @returns {CachedJoin} cached join
+ * @param {string} rootPath the root path
+ * @param {string | undefined} request the request path
+ * @returns {string} the joined path
  */
-export function createCachedJoin(): CachedJoin;
-export const deprecatedInvalidSegmentRegEx: RegExp;
+declare const join: (rootPath: string, request: string | undefined) => string;
 /**
  * @param {string} maybePath a path
  * @returns {string} the directory name
  */
-export function dirname(maybePath: string): string;
+declare const dirname: (maybePath: string) => string;
+declare const PATH_CACHE_LIMIT = 16384;
+export type CachedJoin = {
+	fn: (rootPath: string, request: string) => string;
+	cache: Map<string, Map<string, string | undefined>>;
+};
+/** @typedef {{ fn: (rootPath: string, request: string) => string, cache: Map<string, Map<string, string | undefined>> }} CachedJoin */
 /**
- * @param {string} maybePath a path
- * @returns {number} type of path
+ * @returns {CachedJoin} cached join
  */
-export function getType(maybePath: string): number;
-export const invalidSegmentRegEx: RegExp;
+declare const createCachedJoin: () => CachedJoin;
+export type CachedDirname = {
+	fn: (maybePath: string) => string;
+	cache: Map<string, string>;
+};
+/** @typedef {{ fn: (maybePath: string) => string, cache: Map<string, string> }} CachedDirname */
 /**
- * Whether a string names a `file:` URL rather than a path. The scheme has to
- * open the string and be followed by a slash, as Node's own URL parser needs,
- * so a path segment spelled `file:` stays a path and `file:x.js` — which Node
- * reads as `/x.js` — stays the relative request it looks like.
- * @param {string} maybePath a path or a `file:` URL string
- * @returns {boolean} true when the string is a `file:` URL
+ * @returns {CachedDirname} cached dirname
  */
-export function isFileURL(maybePath: string): boolean;
+declare const createCachedDirname: () => CachedDirname;
+export type CachedBasename = {
+	fn: (maybePath: string, suffix?: string) => string;
+	cache: Map<string, Map<string | undefined, string | undefined>>;
+};
+/** @typedef {{ fn: (maybePath: string, suffix?: string) => string, cache: Map<string, Map<string | undefined, string | undefined>> }} CachedBasename */
 /**
- * Whether childPath is parentPath itself or a path under it, the answer node's
- * `relative(parentPath, childPath)` gives: not escaping upward and not
- * absolute. A trailing separator on the parent is not part of the boundary, so
- * `/a/b/` contains exactly what `/a/b` contains.
- * @param {string} parentPath parent directory path
- * @param {string} childPath child path to check
- * @returns {boolean} true if childPath is parentPath or is under it
+ * @returns {CachedBasename} cached basename
  */
-export function isInside(parentPath: string, childPath: string): boolean;
+declare const createCachedBasename: () => CachedBasename;
 /**
  * Whether `request` is a relative request — i.e. matches `^\.\.?(?:\/|$)`.
  *
@@ -78,20 +93,7 @@ export function isInside(parentPath: string, childPath: string): boolean;
  * @param {string} request request string
  * @returns {boolean} true if request is relative
  */
-export function isRelativeRequest(request: string): boolean;
-/**
- * Check if childPath is a subdirectory of parentPath. Compares like `isInside`,
- * except that a path is not a subpath of itself.
- *
- * Called from `TsconfigPathsPlugin._selectPathsDataForContext` inside a loop
- * over every tsconfig-paths context on every resolve, so it's worth keeping
- * cheap: a native `startsWith` plus a separator char check answers it, and the
- * character loop only runs for a Windows path that the prefix test missed.
- * @param {string} parentPath parent directory path
- * @param {string} childPath child path to check
- * @returns {boolean} true if childPath is under parentPath
- */
-export function isSubPath(parentPath: string, childPath: string): boolean;
+declare const isRelativeRequest: (request: string) => boolean;
 /**
  * Whether this is a Windows path, in which `/` and `\` are interchangeable and
  * paths compare case-insensitively, as opposed to a posix path, in which `\` is
@@ -104,18 +106,39 @@ export function isSubPath(parentPath: string, childPath: string): boolean;
  * @param {string} maybePath a path
  * @returns {boolean} true, when the path is a Windows path
  */
-export function isWindowsPath(maybePath: string): boolean;
+declare const isWindowsPath: (maybePath: string) => boolean;
 /**
- * @param {string} rootPath the root path
- * @param {string | undefined} request the request path
- * @returns {string} the joined path
+ * Whether childPath is parentPath itself or a path under it, the answer node's
+ * `relative(parentPath, childPath)` gives: not escaping upward and not
+ * absolute. A trailing separator on the parent is not part of the boundary, so
+ * `/a/b/` contains exactly what `/a/b` contains.
+ * @param {string} parentPath parent directory path
+ * @param {string} childPath child path to check
+ * @returns {boolean} true if childPath is parentPath or is under it
  */
-export function join(rootPath: string, request: string | undefined): string;
+declare const isInside: (parentPath: string, childPath: string) => boolean;
 /**
- * @param {string} maybePath a path
- * @returns {string} the normalized path
+ * Check if childPath is a subdirectory of parentPath. Compares like `isInside`,
+ * except that a path is not a subpath of itself.
+ *
+ * Called from `TsconfigPathsPlugin._selectPathsDataForContext` inside a loop
+ * over every tsconfig-paths context on every resolve, so it's worth keeping
+ * cheap: a native `startsWith` plus a separator char check answers it, and the
+ * character loop only runs for a Windows path that the prefix test missed.
+ * @param {string} parentPath parent directory path
+ * @param {string} childPath child path to check
+ * @returns {boolean} true if childPath is under parentPath
  */
-export function normalize(maybePath: string): string;
+declare const isSubPath: (parentPath: string, childPath: string) => boolean;
+/**
+ * Whether a string names a `file:` URL rather than a path. The scheme has to
+ * open the string and be followed by a slash, as Node's own URL parser needs,
+ * so a path segment spelled `file:` stays a path and `file:x.js` — which Node
+ * reads as `/x.js` — stays the relative request it looks like.
+ * @param {string} maybePath a path or a `file:` URL string
+ * @returns {boolean} true when the string is a `file:` URL
+ */
+declare const isFileURL: (maybePath: string) => boolean;
 /**
  * Convert a `file:` URL — a `URL` instance or a `file:/` string, the form
  * `import.meta.resolve` returns — to the path it names. Anything else is
@@ -123,4 +146,4 @@ export function normalize(maybePath: string): string;
  * @param {string | URL} maybeURL a path, a `file:` URL string or a `file:` `URL` instance
  * @returns {string} a filesystem path
  */
-export function toPath(maybeURL: string | URL): string;
+declare const toPath: (maybeURL: string | URL) => string;

@@ -1,13 +1,14 @@
 export = TsconfigPathsPlugin;
+declare namespace TsconfigPathsPlugin {
+	export {
+		TsconfigCompilerOptions,
+		TsconfigReference,
+		Tsconfig,
+		ReferencedProject,
+		BuildInputs,
+	};
+}
 declare class TsconfigPathsPlugin {
-	/**
-	 * @param {true | string | TsconfigOptions} configFileOrOptions tsconfig file path or options object
-	 * @param {boolean=} useIssuer whether results may depend on `context.issuer`, which needs caches that keep it apart
-	 */
-	constructor(
-		configFileOrOptions: true | string | TsconfigOptions,
-		useIssuer?: boolean | undefined,
-	);
 	/** @type {boolean} */
 	useIssuer: boolean;
 	/** @type {boolean} */
@@ -24,15 +25,23 @@ declare class TsconfigPathsPlugin {
 	 * @type {WeakMap<JsonObject, { configPath: string, map: TsconfigPathsMap, files: [string, unknown][], realPaths: [string, string | typeof READ_FAILED][], isFile: [string, boolean][] }>}
 	 */
 	_pathsMapCache: WeakMap<
-		Resolver.JsonObject,
+		JsonObject,
 		{
 			configPath: string;
-			map: Resolver.TsconfigPathsMap;
+			map: TsconfigPathsMap;
 			files: [string, unknown][];
 			realPaths: [string, string | typeof READ_FAILED][];
 			isFile: [string, boolean][];
 		}
 	>;
+	/**
+	 * @param {true | string | TsconfigOptions} configFileOrOptions tsconfig file path or options object
+	 * @param {boolean=} useIssuer whether results may depend on `context.issuer`, which needs caches that keep it apart
+	 */
+	constructor(
+		configFileOrOptions: true | string | TsconfigOptions,
+		useIssuer?: boolean | undefined,
+	);
 	/**
 	 * @param {Resolver} resolver the resolver
 	 * @returns {void}
@@ -50,14 +59,11 @@ declare class TsconfigPathsPlugin {
 	 */
 	_resolvePaths(
 		resolver: Resolver,
-		target: Resolver.ResolveStepHook,
-		data: Resolver.TsconfigPathsData,
-		request: Resolver.ResolveRequest,
-		resolveContext: Resolver.ResolveContext,
-		callback: (
-			err?: null | Error,
-			result?: null | Resolver.ResolveRequest,
-		) => void,
+		target: ResolveStepHook,
+		data: TsconfigPathsData,
+		request: ResolveRequest,
+		resolveContext: ResolveContext,
+		callback: (err?: null | Error, result?: null | ResolveRequest) => void,
 	): void;
 	/**
 	 * Get TsconfigPathsMap for the request (with caching)
@@ -69,12 +75,9 @@ declare class TsconfigPathsPlugin {
 	 */
 	_getTsconfigPathsMap(
 		resolver: Resolver,
-		request: Resolver.ResolveRequest,
-		resolveContext: Resolver.ResolveContext,
-		callback: (
-			err: Error | null,
-			result?: Resolver.TsconfigPathsMap | null,
-		) => void,
+		request: ResolveRequest,
+		resolveContext: ResolveContext,
+		callback: (err: Error | null, result?: TsconfigPathsMap | null) => void,
 	): void;
 	/**
 	 * Walk up from startDir to the filesystem root looking for tsconfig.json.
@@ -87,10 +90,7 @@ declare class TsconfigPathsPlugin {
 	_findTsconfigUpward(
 		resolver: Resolver,
 		startDir: string,
-		callback: (
-			err: Error | null,
-			result?: Resolver.TsconfigPathsMap | null,
-		) => void,
+		callback: (err: Error | null, result?: TsconfigPathsMap | null) => void,
 	): void;
 	/**
 	 * Load tsconfig.json and build complete TsconfigPathsMap
@@ -103,7 +103,7 @@ declare class TsconfigPathsPlugin {
 	_loadTsconfigPathsMap(
 		resolver: Resolver,
 		absTsconfigPath: string,
-		callback: (err: Error | null, result?: Resolver.TsconfigPathsMap) => void,
+		callback: (err: Error | null, result?: TsconfigPathsMap) => void,
 	): void;
 	/**
 	 * Build the TsconfigPathsMap of a tsconfig.json, with its referenced projects.
@@ -117,10 +117,10 @@ declare class TsconfigPathsPlugin {
 	_buildTsconfigPathsMap(
 		resolver: Resolver,
 		absTsconfigPath: string,
-		parsed: Resolver.JsonObject,
+		parsed: JsonObject,
 		callback: (
 			err: Error | null,
-			result?: Resolver.TsconfigPathsMap,
+			result?: TsconfigPathsMap,
 			inputs?: BuildInputs,
 		) => void,
 	): void;
@@ -134,9 +134,9 @@ declare class TsconfigPathsPlugin {
 	 */
 	_selectPathsDataForContext(
 		requestPath: string | false,
-		tsconfigPathsMap: Resolver.TsconfigPathsMap,
-		requestContext?: Resolver.Context | undefined,
-	): Resolver.TsconfigPathsData | null;
+		tsconfigPathsMap: TsconfigPathsMap,
+		requestContext?: Context | undefined,
+	): TsconfigPathsData | null;
 	/**
 	 * Load tsconfig from extends path
 	 * @param {Resolver} resolver the resolver
@@ -174,7 +174,7 @@ declare class TsconfigPathsPlugin {
 		references: TsconfigReference[],
 		fileDependencies: Set<string>,
 		referenceMatchMap: {
-			[baseUrl: string]: Resolver.TsconfigPathsData;
+			[baseUrl: string]: TsconfigPathsData;
 		},
 		projects: ReferencedProject[],
 		callback: (err: Error | null) => void,
@@ -209,23 +209,22 @@ declare class TsconfigPathsPlugin {
 	_expandTsconfig(
 		resolver: Resolver,
 		configFilePath: string,
-		parsed: Resolver.JsonObject,
+		parsed: JsonObject,
 		fileDependencies: Set<string>,
 		visited: Set<string>,
 		callback: (err: Error | null, result?: Tsconfig) => void,
 	): void;
 }
-declare namespace TsconfigPathsPlugin {
-	export {
-		TsconfigCompilerOptions,
-		TsconfigReference,
-		Tsconfig,
-		ReferencedProject,
-		BuildInputs,
-	};
-}
 import type Resolver from "./Resolver.js";
-declare const READ_FAILED: unique symbol;
+import type {
+	JsonObject,
+	ResolveRequest,
+	ResolveContext,
+	ResolveStepHook,
+	Context,
+	TsconfigPathsData,
+	TsconfigPathsMap,
+} from "./Resolver.js";
 import type { TsconfigOptions } from "./ResolverFactory.js";
 type TsconfigCompilerOptions = {
 	/**
@@ -285,9 +284,6 @@ type Tsconfig = {
 	 */
 	exclude?: string[] | undefined;
 };
-/**
- * A referenced project, with the projects it references itself.
- */
 type ReferencedProject = {
 	/**
 	 * directory of its config file
@@ -304,12 +300,13 @@ type ReferencedProject = {
 	/**
 	 * its paths data, `undefined` without `paths` and `baseUrl`
 	 */
-	data?: Resolver.TsconfigPathsData | undefined;
+	data?: TsconfigPathsData | undefined;
 	/**
 	 * the projects it references
 	 */
 	references: ReferencedProject[];
 };
+declare const READ_FAILED: unique symbol;
 type BuildInputs = {
 	/**
 	 * what each tsconfig.json read parsed to

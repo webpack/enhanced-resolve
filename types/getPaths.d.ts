@@ -1,4 +1,12 @@
 export = getPaths;
+declare namespace getPaths {
+	export { GetPathsResult };
+}
+import type { FileSystem } from "./Resolver.js";
+type GetPathsResult = {
+	paths: string[];
+	segments: string[];
+};
 /** @import { FileSystem } from "./Resolver.js" */
 /** @typedef {{ paths: string[], segments: string[] }} GetPathsResult */
 /**
@@ -13,7 +21,7 @@ export = getPaths;
  */
 declare function getPaths(path: string): GetPathsResult;
 declare namespace getPaths {
-	export { getPathsCached, GetPathsResult };
+	export { getPathsCached };
 }
 /**
  * Memoized `getPaths`. The returned object is shared across callers — do
@@ -27,8 +35,3 @@ declare function getPathsCached(
 	fileSystem: FileSystem,
 	path: string,
 ): GetPathsResult;
-type GetPathsResult = {
-	paths: string[];
-	segments: string[];
-};
-import type { FileSystem } from "./Resolver.js";

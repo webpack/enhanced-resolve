@@ -1,4 +1,12 @@
-export function createResolver(options: UserResolveOptions): Resolver;
+export declare var createResolver: (options: UserResolveOptions) => Resolver;
+import Resolver = require("./Resolver");
+import type { AliasOption as AliasOptionEntry } from "./AliasPlugin.js";
+import type { ExtensionAliasOption } from "./ExtensionAliasPlugin.js";
+import type { PackageMapOptions } from "./PackageMapPlugin.js";
+import type { PackageMapPackages } from "./util/packageMap.js";
+import type { PnpApiImpl as PnpApi } from "./PnpPlugin.js";
+import type { FileSystem, ResolveRequest } from "./Resolver.js";
+import type { Cache } from "./UnsafeCachePlugin.js";
 export type AliasOptionNewRequest = string | string[] | false;
 export type AliasOptions = {
 	[k: string]: AliasOptionNewRequest;
@@ -50,11 +58,6 @@ export type UserTsconfigOptions = {
 	 */
 	baseUrl?: (string | URL) | undefined;
 };
-/**
- * A Node.js package map (https://nodejs.org/api/packages.html#package-maps),
- * either as the path of the configuration file or as its already-parsed
- * contents.
- */
 export type UserPackageMapOptions = {
 	/**
 	 * A path, or `file:` `URL` instance, pointing at the package map file. Required together with `packages`, whose relative `url` values are resolved against it
@@ -89,8 +92,7 @@ export type UserResolveOptions = {
 	/**
 	 * A function which decides whether a request should be cached or not. An object is passed with at least `path` and `request` properties.
 	 */
-	cachePredicate?:
-		((predicate: Resolver.ResolveRequest) => boolean) | undefined;
+	cachePredicate?: ((predicate: ResolveRequest) => boolean) | undefined;
 	/**
 	 * Whether or not the unsafeCache should include request context as part of the cache key.
 	 */
@@ -122,11 +124,11 @@ export type UserResolveOptions = {
 	/**
 	 * The file system which should be used
 	 */
-	fileSystem: Resolver.FileSystem;
+	fileSystem: FileSystem;
 	/**
 	 * Use this cache object to unsafely cache the successful requests
 	 */
-	unsafeCache?: (UnsafeCachePlugin.Cache | boolean) | undefined;
+	unsafeCache?: (Cache | boolean) | undefined;
 	/**
 	 * Resolve symlinks to their symlinked location
 	 */
@@ -167,7 +169,7 @@ export type UserResolveOptions = {
 	/**
 	 * A PnP API that should be used - null is "never", undefined is "auto"
 	 */
-	pnpApi?: (PnpPlugin.PnpApiImpl | null) | undefined;
+	pnpApi?: (PnpApi | null) | undefined;
 	/**
 	 * A list of root paths, each an absolute path or a `file:` URL
 	 */
@@ -205,11 +207,11 @@ export type ResolveOptions = {
 	/**
 	 * alias
 	 */
-	alias: AliasPlugin.AliasOption[];
+	alias: AliasOptionEntry[];
 	/**
 	 * fallback
 	 */
-	fallback: AliasPlugin.AliasOption[];
+	fallback: AliasOptionEntry[];
 	/**
 	 * alias fields
 	 */
@@ -217,7 +219,7 @@ export type ResolveOptions = {
 	/**
 	 * extension alias
 	 */
-	extensionAlias: ExtensionAliasPlugin.ExtensionAliasOption[];
+	extensionAlias: ExtensionAliasOption[];
 	/**
 	 * apply extension alias to exports field targets
 	 */
@@ -225,7 +227,7 @@ export type ResolveOptions = {
 	/**
 	 * cache predicate
 	 */
-	cachePredicate: (predicate: Resolver.ResolveRequest) => boolean;
+	cachePredicate: (predicate: ResolveRequest) => boolean;
 	/**
 	 * cache with context
 	 */
@@ -257,11 +259,11 @@ export type ResolveOptions = {
 	/**
 	 * fileSystem
 	 */
-	fileSystem: Resolver.FileSystem;
+	fileSystem: FileSystem;
 	/**
 	 * unsafe cache
 	 */
-	unsafeCache: UnsafeCachePlugin.Cache | false;
+	unsafeCache: Cache | false;
 	/**
 	 * symlinks
 	 */
@@ -292,11 +294,11 @@ export type ResolveOptions = {
 	/**
 	 * package map
 	 */
-	packageMap: PackageMapPlugin.PackageMapOptions | null;
+	packageMap: PackageMapOptions | null;
 	/**
 	 * pnp API
 	 */
-	pnpApi: PnpPlugin.PnpApiImpl | null;
+	pnpApi: PnpApi | null;
 	/**
 	 * roots
 	 */
@@ -326,10 +328,3 @@ export type ResolveOptions = {
 	 */
 	tsconfig: string | boolean | TsconfigOptions;
 };
-import Resolver = require("./Resolver");
-import type { PackageMapPackages } from "./util/packageMap.js";
-import UnsafeCachePlugin = require("./UnsafeCachePlugin");
-import PnpPlugin = require("./PnpPlugin");
-import AliasPlugin = require("./AliasPlugin");
-import ExtensionAliasPlugin = require("./ExtensionAliasPlugin");
-import PackageMapPlugin = require("./PackageMapPlugin");

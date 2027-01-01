@@ -1,18 +1,19 @@
 export = ModulesInHierarchicalDirectoriesPlugin;
+/** @import Resolver, { ResolveStepHook } from "./Resolver.js" */
 declare class ModulesInHierarchicalDirectoriesPlugin {
+	source: string | ResolveStepHook;
+	directories: string[];
+	target: string | ResolveStepHook;
 	/**
 	 * @param {string | ResolveStepHook} source source
 	 * @param {string | string[]} directories directories
 	 * @param {string | ResolveStepHook} target target
 	 */
 	constructor(
-		source: string | Resolver.ResolveStepHook,
+		source: string | ResolveStepHook,
 		directories: string | string[],
-		target: string | Resolver.ResolveStepHook,
+		target: string | ResolveStepHook,
 	);
-	source: string | Resolver.ResolveStepHook;
-	directories: string[];
-	target: string | Resolver.ResolveStepHook;
 	/**
 	 * @param {Resolver} resolver the resolver
 	 * @returns {void}
@@ -20,3 +21,4 @@ declare class ModulesInHierarchicalDirectoriesPlugin {
 	apply(resolver: Resolver): void;
 }
 import type Resolver from "./Resolver.js";
+import type { ResolveStepHook } from "./Resolver.js";

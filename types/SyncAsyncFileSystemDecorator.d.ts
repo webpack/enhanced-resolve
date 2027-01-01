@@ -1,9 +1,21 @@
 export = SyncAsyncFileSystemDecorator;
+declare namespace SyncAsyncFileSystemDecorator {
+	export {
+		SyncOrAsyncFunction,
+		ResultOfSyncOrAsyncFunction,
+		ReadFileSyncOptions,
+	};
+}
+import type { SyncFileSystem, ObjectEncodingOptions } from "./Resolver.js";
+type SyncOrAsyncFunction = Function;
+type ResultOfSyncOrAsyncFunction = any;
+type ReadFileSyncOptions =
+	| (ObjectEncodingOptions & {
+			flag?: string | undefined;
+	  })
+	| BufferEncoding
+	| null;
 declare class SyncAsyncFileSystemDecorator {
-	/**
-	 * @param {SyncFileSystem} fs file system implementation
-	 */
-	constructor(fs: SyncFileSystem);
 	fs: SyncFileSystem;
 	lstat: import("./Resolver.js").LStat | undefined;
 	lstatSync: import("./Resolver.js").LStatSync | undefined;
@@ -19,24 +31,8 @@ declare class SyncAsyncFileSystemDecorator {
 	readJsonSync: import("./Resolver.js").ReadJsonSync | undefined;
 	realpath: import("./Resolver.js").RealPath | undefined;
 	realpathSync: import("./Resolver.js").RealPathSync | undefined;
+	/**
+	 * @param {SyncFileSystem} fs file system implementation
+	 */
+	constructor(fs: SyncFileSystem);
 }
-declare namespace SyncAsyncFileSystemDecorator {
-	export {
-		SyncOrAsyncFunction,
-		ResultOfSyncOrAsyncFunction,
-		ReadFileSyncOptions,
-	};
-}
-import type { SyncFileSystem } from "./Resolver.js";
-type SyncOrAsyncFunction = Function;
-type ResultOfSyncOrAsyncFunction = any;
-/**
- * Every option `readFileSync` accepts, as `readFile` passes it through.
- */
-type ReadFileSyncOptions =
-	| (ObjectEncodingOptions & {
-			flag?: string | undefined;
-	  })
-	| BufferEncoding
-	| null;
-import type { ObjectEncodingOptions } from "./Resolver.js";

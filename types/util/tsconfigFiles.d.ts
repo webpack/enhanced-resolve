@@ -1,6 +1,7 @@
-/**
- * Which files and directories a tsconfig.json applies to.
- */
+export { compileTsconfigFiles };
+export { includesDirectory };
+export { includesFile };
+import type Resolver from "../Resolver.js";
 export type TsconfigFiles = {
 	/**
 	 * directory of the config, without a trailing separator
@@ -44,7 +45,7 @@ export type TsconfigFiles = {
  * @param {{ files?: unknown, include?: unknown, exclude?: unknown, compilerOptions?: { outDir?: unknown, declarationDir?: unknown } }} config the config
  * @returns {TsconfigFiles} what it includes
  */
-export function compileTsconfigFiles(
+declare const compileTsconfigFiles: (
 	resolver: Resolver,
 	configDir: string,
 	config: {
@@ -56,23 +57,22 @@ export function compileTsconfigFiles(
 			declarationDir?: unknown;
 		};
 	},
-): TsconfigFiles;
+) => TsconfigFiles;
 /**
  * @param {TsconfigFiles} files what a config includes
  * @param {string} directory a directory
  * @returns {boolean} whether the config includes the directory
  */
-export function includesDirectory(
+declare const includesDirectory: (
 	{ windows, include, exclude }: TsconfigFiles,
 	directory: string,
-): boolean;
+) => boolean;
 /**
  * @param {TsconfigFiles} files what a config includes
  * @param {string} file a file
  * @returns {boolean} whether the config includes the file
  */
-export function includesFile(
+declare const includesFile: (
 	{ windows, files, includeFile, exclude }: TsconfigFiles,
 	file: string,
-): boolean;
-import type Resolver from "../Resolver.js";
+) => boolean;

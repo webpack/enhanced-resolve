@@ -1,15 +1,15 @@
 export = JoinRequestPartPlugin;
 declare class JoinRequestPartPlugin {
+	source: string | ResolveStepHook;
+	target: string | ResolveStepHook;
 	/**
 	 * @param {string | ResolveStepHook} source source
 	 * @param {string | ResolveStepHook} target target
 	 */
 	constructor(
-		source: string | Resolver.ResolveStepHook,
-		target: string | Resolver.ResolveStepHook,
+		source: string | ResolveStepHook,
+		target: string | ResolveStepHook,
 	);
-	source: string | Resolver.ResolveStepHook;
-	target: string | Resolver.ResolveStepHook;
 	/**
 	 * @param {Resolver} resolver the resolver
 	 * @returns {void}
@@ -17,3 +17,4 @@ declare class JoinRequestPartPlugin {
 	apply(resolver: Resolver): void;
 }
 import type Resolver from "./Resolver.js";
+import type { ResolveStepHook } from "./Resolver.js";

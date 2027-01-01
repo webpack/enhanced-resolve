@@ -1,5 +1,9 @@
 export = DescriptionFilePlugin;
 declare class DescriptionFilePlugin {
+	source: string | ResolveStepHook;
+	filenames: string[];
+	pathIsFile: boolean;
+	target: string | ResolveStepHook;
 	/**
 	 * @param {string | ResolveStepHook} source source
 	 * @param {string[]} filenames filenames
@@ -7,15 +11,11 @@ declare class DescriptionFilePlugin {
 	 * @param {string | ResolveStepHook} target target
 	 */
 	constructor(
-		source: string | Resolver.ResolveStepHook,
+		source: string | ResolveStepHook,
 		filenames: string[],
 		pathIsFile: boolean,
-		target: string | Resolver.ResolveStepHook,
+		target: string | ResolveStepHook,
 	);
-	source: string | Resolver.ResolveStepHook;
-	filenames: string[];
-	pathIsFile: boolean;
-	target: string | Resolver.ResolveStepHook;
 	/**
 	 * @param {Resolver} resolver the resolver
 	 * @returns {void}
@@ -23,3 +23,4 @@ declare class DescriptionFilePlugin {
 	apply(resolver: Resolver): void;
 }
 import type Resolver from "./Resolver.js";
+import type { ResolveStepHook } from "./Resolver.js";

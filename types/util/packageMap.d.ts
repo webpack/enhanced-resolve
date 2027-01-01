@@ -1,9 +1,10 @@
+export { createError };
+export { findPackageIds };
+export { parsePackageMap };
+import type { JsonObject } from "../Resolver.js";
 export type PackageMapDependencies = {
 	[specifier: string]: string;
 };
-/**
- * A single entry of the configuration file's `packages` object.
- */
 export type PackageMapPackage = {
 	/**
 	 * an absolute or relative `file:` URL, resolved against the configuration file
@@ -17,9 +18,6 @@ export type PackageMapPackage = {
 export type PackageMapPackages = {
 	[id: string]: PackageMapPackage;
 };
-/**
- * The parsed contents of a package map configuration file.
- */
 export type PackageMapJson = {
 	/**
 	 * package entries by package id
@@ -83,24 +81,12 @@ export type PackageMap = {
  * @param {string} code error code
  * @returns {Error & { code: string }} the error
  */
-export function createError(
+declare function createError(
 	message: string,
 	code: string,
 ): Error & {
 	code: string;
 };
-/**
- * Find the package ids whose location contains `filePath`. More than one id is
- * returned when several package entries share the same `url`, which the caller
- * has to disambiguate with an explicit package id.
- * @param {PackageMap} packageMap the package map
- * @param {string} filePath an absolute filesystem path
- * @returns {string[]} the matching package ids, empty when the path is outside every package
- */
-export function findPackageIds(
-	packageMap: PackageMap,
-	filePath: string,
-): string[];
 /**
  * Parse and validate a package map configuration file.
  *
@@ -111,8 +97,19 @@ export function findPackageIds(
  * @param {string} configFilePath absolute path of the configuration file, used as the base for relative urls
  * @returns {PackageMap} the parsed package map
  */
-export function parsePackageMap(
+declare function parsePackageMap(
 	data: JsonObject,
 	configFilePath: string,
 ): PackageMap;
-import type { JsonObject } from "../Resolver.js";
+/**
+ * Find the package ids whose location contains `filePath`. More than one id is
+ * returned when several package entries share the same `url`, which the caller
+ * has to disambiguate with an explicit package id.
+ * @param {PackageMap} packageMap the package map
+ * @param {string} filePath an absolute filesystem path
+ * @returns {string[]} the matching package ids, empty when the path is outside every package
+ */
+declare function findPackageIds(
+	packageMap: PackageMap,
+	filePath: string,
+): string[];

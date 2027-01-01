@@ -1,7 +1,7 @@
-/**
- * Values computed from cached results of one file system function. All of them
- * go as soon as the file system drops any of those results.
- */
+export { getDerivedCache };
+export { setDerivedCache };
+export { setSyncCall };
+import type { FileSystem, SyncFileSystem } from "../Resolver.js";
 export type DerivedCache<T> = {
 	/**
 	 * grows whenever cached results are dropped
@@ -22,30 +22,28 @@ export type CachedFunction =
 	| FileSystem["readJson"]
 	| SyncFileSystem["readJsonSync"];
 /**
- * @template T
- * @param {CachedFunction} fn file system function
- * @returns {DerivedCache<T> | undefined} its derived cache, if it has one
- */
-export function getDerivedCache<T>(
-	fn: CachedFunction,
-): DerivedCache<T> | undefined;
-/**
  * @param {CachedFunction} fn function that reads through the cache
  * @param {DerivedCache<unknown> | undefined} derivedCache its derived cache
  * @returns {void}
  */
-export function setDerivedCache(
+declare const setDerivedCache: (
 	fn: CachedFunction,
 	derivedCache: DerivedCache<unknown> | undefined,
-): void;
+) => void;
 /**
  * @param {FileSystem["readlink"]} readlink function that calls the current `readlinkSync` of `fileSystem`
  * @param {SyncFileSystem} fileSystem file system
  * @returns {void}
  */
-export function setSyncCall(
+declare const setSyncCall: (
 	readlink: FileSystem["readlink"],
 	fileSystem: SyncFileSystem,
-): void;
-import type { FileSystem } from "../Resolver.js";
-import type { SyncFileSystem } from "../Resolver.js";
+) => void;
+/**
+ * @template T
+ * @param {CachedFunction} fn file system function
+ * @returns {DerivedCache<T> | undefined} its derived cache, if it has one
+ */
+declare const getDerivedCache: <T>(
+	fn: CachedFunction,
+) => DerivedCache<T> | undefined;

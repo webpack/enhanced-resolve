@@ -1,15 +1,16 @@
 export = CloneBasenamePlugin;
+/** @import Resolver, { ResolveRequest, ResolveStepHook } from "./Resolver.js" */
 declare class CloneBasenamePlugin {
+	source: string | ResolveStepHook;
+	target: string | ResolveStepHook;
 	/**
 	 * @param {string | ResolveStepHook} source source
 	 * @param {string | ResolveStepHook} target target
 	 */
 	constructor(
-		source: string | Resolver.ResolveStepHook,
-		target: string | Resolver.ResolveStepHook,
+		source: string | ResolveStepHook,
+		target: string | ResolveStepHook,
 	);
-	source: string | Resolver.ResolveStepHook;
-	target: string | Resolver.ResolveStepHook;
 	/**
 	 * @param {Resolver} resolver the resolver
 	 * @returns {void}
@@ -17,3 +18,4 @@ declare class CloneBasenamePlugin {
 	apply(resolver: Resolver): void;
 }
 import type Resolver from "./Resolver.js";
+import type { ResolveStepHook } from "./Resolver.js";

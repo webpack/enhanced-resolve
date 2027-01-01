@@ -1,18 +1,19 @@
 export = ModulesInRootPlugin;
+/** @import Resolver, { ResolveRequest, ResolveStepHook } from "./Resolver.js" */
 declare class ModulesInRootPlugin {
+	source: string | ResolveStepHook;
+	path: string;
+	target: string | ResolveStepHook;
 	/**
 	 * @param {string | ResolveStepHook} source source
 	 * @param {string} path path
 	 * @param {string | ResolveStepHook} target target
 	 */
 	constructor(
-		source: string | Resolver.ResolveStepHook,
+		source: string | ResolveStepHook,
 		path: string,
-		target: string | Resolver.ResolveStepHook,
+		target: string | ResolveStepHook,
 	);
-	source: string | Resolver.ResolveStepHook;
-	path: string;
-	target: string | Resolver.ResolveStepHook;
 	/**
 	 * @param {Resolver} resolver the resolver
 	 * @returns {void}
@@ -20,3 +21,4 @@ declare class ModulesInRootPlugin {
 	apply(resolver: Resolver): void;
 }
 import type Resolver from "./Resolver.js";
+import type { ResolveStepHook } from "./Resolver.js";

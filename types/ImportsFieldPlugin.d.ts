@@ -1,5 +1,12 @@
 export = ImportsFieldPlugin;
 declare class ImportsFieldPlugin {
+	source: string | ResolveStepHook;
+	targetFile: string | ResolveStepHook;
+	targetPackage: string | ResolveStepHook;
+	conditionNames: Set<string>;
+	fieldName: string | string[];
+	/** @type {WeakMap<JsonObject, FieldProcessor | null>} */
+	_fieldProcessorCache: WeakMap<JsonObject, FieldProcessor | null>;
 	/**
 	 * @param {string | ResolveStepHook} source source
 	 * @param {Set<string>} conditionNames condition names
@@ -8,19 +15,12 @@ declare class ImportsFieldPlugin {
 	 * @param {string | ResolveStepHook} targetPackage target package
 	 */
 	constructor(
-		source: string | Resolver.ResolveStepHook,
+		source: string | ResolveStepHook,
 		conditionNames: Set<string>,
 		fieldNamePath: string | string[],
-		targetFile: string | Resolver.ResolveStepHook,
-		targetPackage: string | Resolver.ResolveStepHook,
+		targetFile: string | ResolveStepHook,
+		targetPackage: string | ResolveStepHook,
 	);
-	source: string | Resolver.ResolveStepHook;
-	targetFile: string | Resolver.ResolveStepHook;
-	targetPackage: string | Resolver.ResolveStepHook;
-	conditionNames: Set<string>;
-	fieldName: string | string[];
-	/** @type {WeakMap<JsonObject, FieldProcessor | null>} */
-	_fieldProcessorCache: WeakMap<Resolver.JsonObject, FieldProcessor | null>;
 	/**
 	 * @param {Resolver} resolver the resolver
 	 * @returns {void}
@@ -28,4 +28,5 @@ declare class ImportsFieldPlugin {
 	apply(resolver: Resolver): void;
 }
 import type Resolver from "./Resolver.js";
+import type { JsonObject, ResolveStepHook } from "./Resolver.js";
 import type { FieldProcessor } from "./util/entrypoints.js";

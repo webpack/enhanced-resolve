@@ -1,3 +1,9 @@
+export { addFailure };
+export { findFailedRequests };
+export { findFailure };
+export { getFailedRequests };
+export { noteRecursion };
+import type { ResolveRequest } from "../Resolver.js";
 export type StackNode = {
 	/**
 	 * parent
@@ -55,23 +61,17 @@ export type FailedRequests = {
 	tooDeep: number;
 };
 /**
- * @param {FailedRequests} state state
- * @param {string | undefined} hookName target hook
- * @param {Failure} failure failure
- * @returns {void}
+ * @param {StackNode} entry any entry of a resolve's stack
+ * @returns {FailedRequests} state of that resolve
  */
-export function addFailure(
-	state: FailedRequests,
-	hookName: string | undefined,
-	failure: Failure,
-): void;
+declare const getFailedRequests: (entry: StackNode) => FailedRequests;
 /**
  * @param {StackNode} entry any entry of a resolve's stack
  * @returns {FailedRequests | undefined} state of that resolve, if it has one
  */
-export function findFailedRequests(
+declare const findFailedRequests: (
 	entry: StackNode,
-): FailedRequests | undefined;
+) => FailedRequests | undefined;
 /**
  * @param {FailedRequests} state state
  * @param {string | undefined} hookName target hook
@@ -79,22 +79,27 @@ export function findFailedRequests(
  * @param {StackNode} tip stack of the caller
  * @returns {Failure | undefined} a failure of the same request that applies here
  */
-export function findFailure(
+declare const findFailure: (
 	state: FailedRequests,
 	hookName: string | undefined,
 	request: ResolveRequest,
 	tip: StackNode,
-): Failure | undefined;
+) => Failure | undefined;
 /**
- * @param {StackNode} entry any entry of a resolve's stack
- * @returns {FailedRequests} state of that resolve
+ * @param {FailedRequests} state state
+ * @param {string | undefined} hookName target hook
+ * @param {Failure} failure failure
+ * @returns {void}
  */
-export function getFailedRequests(entry: StackNode): FailedRequests;
+declare const addFailure: (
+	state: FailedRequests,
+	hookName: string | undefined,
+	failure: Failure,
+) => void;
 /**
  * Record a recursion error, if the resolve tracks failed sub-resolves.
  * @param {StackNode} entry the entry that repeated
  * @param {boolean} tooDeep whether the depth limit, not a repeat, stopped it
  * @returns {void}
  */
-export function noteRecursion(entry: StackNode, tooDeep: boolean): void;
-import type { ResolveRequest } from "../Resolver.js";
+declare const noteRecursion: (entry: StackNode, tooDeep: boolean) => void;

@@ -1,9 +1,13 @@
-export function explainSubpathsInConditions(
+export declare var explainSubpathsInConditions: (
 	field: ExportsField | ImportsField | null | undefined,
 	isExports: boolean,
-): string | null;
-export function processExportsField(exportsField: ExportsField): FieldProcessor;
-export function processImportsField(importsField: ImportsField): FieldProcessor;
+) => string | null;
+export declare var processExportsField: (
+	exportsField: ExportsField,
+) => FieldProcessor;
+export declare var processImportsField: (
+	importsField: ImportsField,
+) => FieldProcessor;
 export type DirectMapping = string | (string | ConditionalMapping)[];
 export type ConditionalMapping = {
 	[k: string]: MappingValue;
@@ -12,18 +16,11 @@ export type MappingValue = ConditionalMapping | DirectMapping | null;
 export type ExportsField =
 	Record<string, MappingValue> | ConditionalMapping | DirectMapping;
 export type ImportsField = Record<string, MappingValue>;
-/**
- * Processing exports/imports field
- */
 export type FieldProcessor = (
 	request: string,
 	conditionNames: Set<string>,
 ) => [string[], string | null];
 export type RecordMapping = Record<string, MappingValue>;
-/**
- * Per-key precomputed info used by `findMatch`. Equivalent to what the
- * previous implementation recomputed inline on every resolve.
- */
 export type FieldKeyInfo = {
 	/**
 	 * the original key

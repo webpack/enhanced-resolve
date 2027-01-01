@@ -1,4 +1,8 @@
 export = memoize;
+declare namespace memoize {
+	export { FunctionReturning };
+}
+type FunctionReturning<T> = () => T;
 /**
  * @template T
  * @typedef {() => T} FunctionReturning
@@ -8,8 +12,4 @@ export = memoize;
  * @param {FunctionReturning<T>} fn memorized function
  * @returns {FunctionReturning<T>} new function
  */
-declare function memoize<T>(fn: FunctionReturning<T>): FunctionReturning<T>;
-declare namespace memoize {
-	export { FunctionReturning };
-}
-type FunctionReturning<T> = () => T;
+declare const memoize: <T>(fn: FunctionReturning<T>) => FunctionReturning<T>;

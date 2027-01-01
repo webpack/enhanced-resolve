@@ -1,3 +1,4 @@
+export { syncWhileFast };
 export type EXPECTED_ANY = any;
 export type Callback = (
 	err: NodeJS.ErrnoException | null,
@@ -16,8 +17,8 @@ export type AsyncMethod = (
  * @param {AsyncMethod=} asyncMethod what asks otherwise, by default the method itself
  * @returns {AsyncMethod} the method to use
  */
-export function syncWhileFast(
+declare const syncWhileFast: (
 	fileSystem: EXPECTED_ANY,
 	name: "lstat" | "stat" | "readFile",
 	asyncMethod?: AsyncMethod | undefined,
-): AsyncMethod;
+) => AsyncMethod;

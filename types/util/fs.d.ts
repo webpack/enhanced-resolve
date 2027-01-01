@@ -1,3 +1,6 @@
+export { decodeText };
+export { readJson };
+import type { FileSystem, JsonObject } from "../Resolver.js";
 export type ReadJsonOptions = {
 	/**
 	 * Whether to strip JSONC comments
@@ -12,7 +15,7 @@ export type ReadJsonOptions = {
  * @param {string | Buffer | Uint8Array} data raw file contents
  * @returns {string} decoded text
  */
-export function decodeText(data: string | Buffer | Uint8Array): string;
+declare const decodeText: (data: string | Buffer | Uint8Array) => string;
 /**
  * Read and parse JSON file (supports JSONC with comments).
  * Callback-based so a synchronous `fileSystem` stays synchronous all the
@@ -25,7 +28,7 @@ export function decodeText(data: string | Buffer | Uint8Array): string;
  * @param {(err: NodeJS.ErrnoException | Error | null, content?: JsonObject) => void} callback callback
  * @returns {void}
  */
-export function readJson(
+declare function readJson(
 	fileSystem: FileSystem,
 	jsonFilePath: string,
 	options: ReadJsonOptions,
@@ -34,5 +37,3 @@ export function readJson(
 		content?: JsonObject,
 	) => void,
 ): void;
-import type { FileSystem } from "../Resolver.js";
-import type { JsonObject } from "../Resolver.js";
