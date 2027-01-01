@@ -75,8 +75,11 @@ declare class PackageMapPlugin {
 	 */
 	apply(resolver: Resolver): void;
 }
-import type Resolver from "./Resolver.js";
-import type { ResolveContext, ResolveStepHook } from "./Resolver.js";
+import type {
+	default as Resolver,
+	ResolveContext,
+	ResolveStepHook,
+} from "./Resolver.js";
 import type { PackageMap, PackageMapPackages } from "./util/packageMap.js";
 type PackageMapOptions = {
 	/**

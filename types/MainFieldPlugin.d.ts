@@ -24,8 +24,8 @@ declare class MainFieldPlugin {
 	 */
 	apply(resolver: Resolver): void;
 }
-import type Resolver from "./Resolver.js";
 import type {
+	default as Resolver,
 	JsonObject,
 	ResolveRequest,
 	ResolveStepHook,
@@ -34,7 +34,7 @@ type MainFieldOptions = {
 	name: string | string[];
 	forceRelative: boolean;
 };
-/** @import Resolver, { JsonObject, ResolveRequest, ResolveStepHook, WriteOnlySet } from "./Resolver.js" */
+/** @import { default as Resolver, JsonObject, ResolveRequest, ResolveStepHook, WriteOnlySet } from "./Resolver.js" */
 /** @typedef {{ name: string | string[], forceRelative: boolean }} MainFieldOptions */
 declare const alreadyTriedMainField: unique symbol;
 declare const mainFieldParents: unique symbol;

@@ -1,5 +1,5 @@
 export = TryNextPlugin;
-/** @import Resolver, { ResolveStepHook } from "./Resolver.js" */
+/** @import { default as Resolver, ResolveStepHook } from "./Resolver.js" */
 declare class TryNextPlugin {
 	source: string | ResolveStepHook;
 	message: string;
@@ -20,5 +20,4 @@ declare class TryNextPlugin {
 	 */
 	apply(resolver: Resolver): void;
 }
-import type Resolver from "./Resolver.js";
-import type { ResolveStepHook } from "./Resolver.js";
+import type { default as Resolver, ResolveStepHook } from "./Resolver.js";

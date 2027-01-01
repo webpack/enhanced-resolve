@@ -6,8 +6,8 @@ export = _exports;
 declare namespace _exports {
 	export { InnerCallback };
 }
-import type Resolver from "./Resolver.js";
 import type {
+	default as Resolver,
 	ResolveRequest,
 	ResolveStepHook,
 	ResolveContext,

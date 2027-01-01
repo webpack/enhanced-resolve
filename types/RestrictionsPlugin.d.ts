@@ -2,7 +2,7 @@ export = RestrictionsPlugin;
 declare namespace RestrictionsPlugin {
 	export { PathRestriction, RegExpRestriction, Restriction };
 }
-/** @import Resolver, { ResolveStepHook } from "./Resolver.js" */
+/** @import { default as Resolver, ResolveStepHook } from "./Resolver.js" */
 /**
  * @typedef {object} PathRestriction
  * @property {"path"} type type of the restriction
@@ -33,8 +33,7 @@ declare class RestrictionsPlugin {
 	 */
 	apply(resolver: Resolver): void;
 }
-import type Resolver from "./Resolver.js";
-import type { ResolveStepHook } from "./Resolver.js";
+import type { default as Resolver, ResolveStepHook } from "./Resolver.js";
 type PathRestriction = {
 	/**
 	 * type of the restriction

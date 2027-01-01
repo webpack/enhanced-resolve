@@ -21,6 +21,9 @@ declare class SelfReferencePlugin {
 	 */
 	apply(resolver: Resolver): void;
 }
-import type Resolver from "./Resolver.js";
-import type { JsonObject, ResolveStepHook } from "./Resolver.js";
+import type {
+	default as Resolver,
+	JsonObject,
+	ResolveStepHook,
+} from "./Resolver.js";
 declare const NO_SELF_REF: unique symbol;

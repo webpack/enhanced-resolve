@@ -28,8 +28,11 @@ declare class UnsafeCachePlugin {
 	 */
 	apply(resolver: Resolver): void;
 }
-import type Resolver from "./Resolver.js";
-import type { ResolveRequest, ResolveStepHook } from "./Resolver.js";
+import type {
+	default as Resolver,
+	ResolveRequest,
+	ResolveStepHook,
+} from "./Resolver.js";
 type Cache = {
 	[k: string]: undefined | ResolveRequest | ResolveRequest[];
 };

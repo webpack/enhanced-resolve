@@ -1,5 +1,5 @@
 export = ResultPlugin;
-/** @import Resolver, { ResolveStepHook } from "./Resolver.js" */
+/** @import { default as Resolver, ResolveStepHook } from "./Resolver.js" */
 declare class ResultPlugin {
 	source: ResolveStepHook;
 	/**
@@ -12,5 +12,4 @@ declare class ResultPlugin {
 	 */
 	apply(resolver: Resolver): void;
 }
-import type Resolver from "./Resolver.js";
-import type { ResolveStepHook } from "./Resolver.js";
+import type { default as Resolver, ResolveStepHook } from "./Resolver.js";

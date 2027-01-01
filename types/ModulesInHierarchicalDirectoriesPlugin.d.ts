@@ -1,5 +1,5 @@
 export = ModulesInHierarchicalDirectoriesPlugin;
-/** @import Resolver, { ResolveStepHook } from "./Resolver.js" */
+/** @import { default as Resolver, ResolveStepHook } from "./Resolver.js" */
 declare class ModulesInHierarchicalDirectoriesPlugin {
 	source: string | ResolveStepHook;
 	directories: string[];
@@ -20,5 +20,4 @@ declare class ModulesInHierarchicalDirectoriesPlugin {
 	 */
 	apply(resolver: Resolver): void;
 }
-import type Resolver from "./Resolver.js";
-import type { ResolveStepHook } from "./Resolver.js";
+import type { default as Resolver, ResolveStepHook } from "./Resolver.js";

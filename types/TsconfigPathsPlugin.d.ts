@@ -215,8 +215,8 @@ declare class TsconfigPathsPlugin {
 		callback: (err: Error | null, result?: Tsconfig) => void,
 	): void;
 }
-import type Resolver from "./Resolver.js";
 import type {
+	default as Resolver,
 	JsonObject,
 	ResolveRequest,
 	ResolveContext,

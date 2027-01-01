@@ -1,7 +1,7 @@
 export { aliasResolveHandler };
 export { compileAliasOptions };
-import type Resolver from "./Resolver.js";
 import type {
+	default as Resolver,
 	ResolveRequest,
 	ResolveContext,
 	ResolveStepHook,

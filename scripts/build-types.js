@@ -2,11 +2,10 @@
 
 // Generates `types/` from the JSDoc in `lib/`.
 //
-// TypeScript 7 writes two things that are invalid in declaration files:
-// - `import type Default, { Named } from "…"`
-// - `export = value` next to `export type`
-// They are rewritten here to the equivalent valid form: two imports, and types
-// exported from a namespace that is merged with the exported value.
+// For a file with `module.exports = value` and typedefs, TypeScript 7 writes
+// `export = value` next to `export type`. Older versions reject that (TS2309),
+// so the types are exported from a namespace merged with the value instead.
+// TODO remove this script when TypeScript 6 and older don't need to be supported
 
 const { spawnSync } = require("child_process");
 const fs = require("fs");
@@ -20,11 +19,6 @@ const typesDir = path.join(root, "types");
  * @returns {string} valid declarations
  */
 const fixDeclarations = (code) => {
-	code = code.replace(
-		/^import type (\w+), (\{[^}]*\}) from (.+)$/gm,
-		"import type $1 from $3\nimport type $2 from $3",
-	);
-
 	const assignment = /^export = (\w+);$/m.exec(code);
 	if (assignment === null) return code;
 
