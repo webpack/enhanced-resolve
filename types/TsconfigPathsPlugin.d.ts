@@ -13,7 +13,7 @@ declare class TsconfigPathsPlugin {
 	/**
 	 * Paths maps by the parsed tsconfig.json they were built from; a cached
 	 * file system hands back the same object until the file changes.
-	 * @type {WeakMap<JsonObject, { configPath: string, map: TsconfigPathsMap, files: [string, unknown][], realPaths: [string, string | ReadFailed][], isFile: [string, boolean][] }>}
+	 * @type {WeakMap<JsonObject, { configPath: string, map: TsconfigPathsMap, files: [string, unknown][], realPaths: [string, string | symbol][], isFile: [string, boolean][] }>}
 	 */
 	_pathsMapCache: WeakMap<
 		JsonObject,
@@ -21,7 +21,7 @@ declare class TsconfigPathsPlugin {
 			configPath: string;
 			map: TsconfigPathsMap;
 			files: [string, unknown][];
-			realPaths: [string, string | ReadFailed][];
+			realPaths: [string, string | symbol][];
 			isFile: [string, boolean][];
 		}
 	>;
@@ -211,7 +211,6 @@ import type {
 	BuildInputs,
 	Context,
 	JsonObject,
-	ReadFailed,
 	ReferencedProject,
 	ResolveContext,
 	ResolveRequest,

@@ -19,7 +19,6 @@
   "types": "types.d.ts",
   "files": [
     "lib",
-    "!lib/types.ts",
     "types",
     "types.d.ts",
     "LICENSE"
