@@ -1,5 +1,11 @@
 # enhanced-resolve
 
+## 5.30.0
+
+### Minor Changes
+
+- Report the `request` of subpaths from `resolveToSubpaths` that lead to another package. (by [@alexander-akait](https://github.com/alexander-akait) in [#771](https://github.com/webpack/enhanced-resolve/pull/771))
+
 ## 5.29.1
 
 ### Patch Changes
