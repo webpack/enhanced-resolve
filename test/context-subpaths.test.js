@@ -279,12 +279,28 @@ describe("contextSubpaths with the imports field", () => {
 		);
 	});
 
+	it("should take the first valid target of an array", async () => {
+		const resolver = createImportsResolver({
+			"#lang/a/*": ["./../*.js", "./src/a/*.js", "./src/other/*.js"],
+			"#lang/b/*": ["pkg/*", "./src/b/*.js"],
+		});
+		const [{ subpathMappings }] = await resolve(resolver, "#lang");
+		assert.deepStrictEqual(subpathMappings, [
+			{ key: "./a/*", targets: ["./src/a/*.js"] },
+			{ key: "./b/*", targets: [] },
+		]);
+	});
+
 	it("should apply extension aliases where the field does", async () => {
 		const extensionAlias = { ".js": [".ts", ".js"], ".mjs": ".mts" };
 		assert.deepStrictEqual(
 			await resolve(
 				createImportsResolver(
-					{ "#lang/*": ["./src/*.js", "./src/*.mjs", "./src/*.json"] },
+					{
+						"#lang/*": "./src/*.js",
+						"#lang/module/*": "./src/*.mjs",
+						"#lang/data/*": "./src/*.json",
+					},
 					{ extensionAlias },
 				),
 				"#lang",
@@ -293,15 +309,9 @@ describe("contextSubpaths with the imports field", () => {
 				{
 					path: "/app",
 					subpathMappings: [
-						{
-							key: "./*",
-							targets: [
-								"./src/*.ts",
-								"./src/*.js",
-								"./src/*.mts",
-								"./src/*.json",
-							],
-						},
+						{ key: "./module/*", targets: ["./src/*.mts"] },
+						{ key: "./data/*", targets: ["./src/*.json"] },
+						{ key: "./*", targets: ["./src/*.ts", "./src/*.js"] },
 					],
 				},
 			],
@@ -375,18 +385,18 @@ describe("getExportsSubpaths", () => {
 			expected: [{ key: "./*", targets: ["./es/lang/*"] }],
 		},
 		{
-			name: "collects every usable target of an array",
+			name: "takes the first valid target of an array",
 			field: {
 				"./*": [
 					{ node: "./node/*.js" },
-					{ import: ["./es/*.js"] },
 					"other/*.js",
 					"./../*.js",
+					{ import: ["./es/*.js"] },
 					"./lib/*.js",
 				],
 			},
 			request: ".",
-			expected: [{ key: "./*", targets: ["./es/*.js", "./lib/*.js"] }],
+			expected: [{ key: "./*", targets: ["./es/*.js"] }],
 		},
 		{
 			name: "ignores malformed entries",
