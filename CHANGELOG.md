@@ -1,5 +1,11 @@
 # enhanced-resolve
 
+## 5.29.1
+
+### Patch Changes
+
+- Include the exact suffix subpath when a directory already supplies a nonempty wildcard capture. (by [@alexander-akait](https://github.com/alexander-akait) in [#769](https://github.com/webpack/enhanced-resolve/pull/769))
+
 ## 5.29.0
 
 ### Minor Changes
