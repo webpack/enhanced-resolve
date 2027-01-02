@@ -45,6 +45,14 @@ describe("util/entrypoints processExportsField", () => {
 		assert.deepStrictEqual(paths, ["./main.js"]);
 	});
 
+	it("keeps `$` sequences of the request literally", () => {
+		const processor = processExportsField({ "./*": "./dist/*.js" });
+		for (const name of ["a$&b", "a$$b", "a$`b", "a$'b", "a$1b"]) {
+			const [paths] = processor(`./${name}`, new Set(["node"]));
+			assert.deepStrictEqual(paths, [`./dist/${name}.js`]);
+		}
+	});
+
 	it("orders sibling pattern keys consistently", () => {
 		const processor = processExportsField({
 			"./longer/*": "./l/*",

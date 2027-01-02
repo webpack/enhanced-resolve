@@ -7,6 +7,7 @@ import type {
 	PackageMapPackages,
 } from "./util/packageMap.js";
 import type { TsconfigPathsMap } from "./util/tsconfigFiles.js";
+import type { SubpathMapping } from "./util/entrypoints.js";
 import type { ParsedIdentifier } from "./util/identifier.js";
 import type { AsyncSeriesBailHook, AsyncSeriesHook, SyncHook } from "tapable";
 export type KnownContext = {
@@ -69,6 +70,10 @@ export type BaseResolveRequest = {
 	 * package id the request was resolved to in the package map, to be propagated to resolutions made from the resulting file (`@experimental`, see the `packageMap` option)
 	 */
 	packageId?: string | undefined;
+	/**
+	 * set with the `resolveToSubpaths` option, when the requested directory itself is not mapped: the subpaths mapped below it by priority, `path` is the package root then
+	 */
+	subpathMappings?: SubpathMapping[] | undefined;
 	/**
 	 * inner request for internal usage
 	 */
@@ -426,6 +431,10 @@ export type UserResolveOptions = {
 	 */
 	resolveToContext?: boolean | undefined;
 	/**
+	 * With `resolveToContext`, resolve a directory the package.json `exports` or `imports` field does not map to the subpaths it maps below that directory, reported as `subpathMappings` of the result
+	 */
+	resolveToSubpaths?: boolean | undefined;
+	/**
 	 * A list of resolve restrictions, each an absolute path, a `file:` URL, or a RegExp
 	 */
 	restrictions?: (string | URL | RegExp)[] | undefined;
@@ -554,6 +563,10 @@ export type ResolveOptions = {
 	 * resolve to context
 	 */
 	resolveToContext: boolean;
+	/**
+	 * resolve a directory to the subpaths mapped below it
+	 */
+	resolveToSubpaths: boolean;
 	/**
 	 * restrictions
 	 */
