@@ -71,7 +71,7 @@ export type BaseResolveRequest = {
 	 */
 	packageId?: string | undefined;
 	/**
-	 * set with the `contextSubpaths` option, when the requested directory itself is not mapped: the subpaths mapped below it by priority, `path` is the package root then
+	 * set with the `resolveToSubpaths` option, when the requested directory itself is not mapped: the subpaths mapped below it by priority, `path` is the package root then
 	 */
 	subpathMappings?: SubpathMapping[] | undefined;
 	/**
@@ -433,7 +433,7 @@ export type UserResolveOptions = {
 	/**
 	 * With `resolveToContext`, resolve a directory the package.json `exports` or `imports` field does not map to the subpaths it maps below that directory, reported as `subpathMappings` of the result
 	 */
-	contextSubpaths?: boolean | undefined;
+	resolveToSubpaths?: boolean | undefined;
 	/**
 	 * A list of resolve restrictions, each an absolute path, a `file:` URL, or a RegExp
 	 */
@@ -566,7 +566,7 @@ export type ResolveOptions = {
 	/**
 	 * resolve a directory to the subpaths mapped below it
 	 */
-	contextSubpaths: boolean;
+	resolveToSubpaths: boolean;
 	/**
 	 * restrictions
 	 */

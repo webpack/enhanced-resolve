@@ -339,7 +339,7 @@ const filepath = myResolver.resolveSync(context, parent, specifier);
 | plugins                  | []                          | A list of additional resolve plugins which should be applied                                                                                                                                                                                                                                |
 | resolver                 | undefined                   | A prepared Resolver to which the plugins are attached                                                                                                                                                                                                                                       |
 | resolveToContext         | false                       | Resolve to a context instead of a file                                                                                                                                                                                                                                                      |
-| contextSubpaths          | false                       | With `resolveToContext`, resolve a directory that `exports` or `imports` does not map to the subpaths mapped below it                                                                                                                                                                       |
+| resolveToSubpaths        | false                       | With `resolveToContext`, resolve a directory that `exports` or `imports` does not map to the subpaths mapped below it                                                                                                                                                                       |
 | preferRelative           | false                       | Prefer to resolve module requests as relative request and fallback to resolving as module                                                                                                                                                                                                   |
 | preferAbsolute           | false                       | Prefer to resolve server-relative urls as absolute paths before falling back to resolve in roots                                                                                                                                                                                            |
 | restrictions             | []                          | A list of resolve restrictions                                                                                                                                                                                                                                                              |
@@ -393,7 +393,7 @@ const options = {
 };
 ```
 
-**`contextSubpaths`** — with `resolveToContext`, makes a directory request work when the package.json `exports` or `imports` field only maps files below that directory. The result's `path` is the package root, and `subpathMappings` lists the mapped subpaths by priority: the first entry whose `key` matches a subpath is the one it resolves with, and empty `targets` mean the subpath is excluded or leads to another package. A directory the field does resolve is returned as usual, without `subpathMappings`:
+**`resolveToSubpaths`** — with `resolveToContext`, makes a directory request work when the package.json `exports` or `imports` field only maps files below that directory. The result's `path` is the package root, and `subpathMappings` lists the mapped subpaths by priority: the first entry whose `key` matches a subpath is the one it resolves with, and empty `targets` mean the subpath is excluded or leads to another package. A directory the field does resolve is returned as usual, without `subpathMappings`:
 
 ```js
 // package.json of "pkg":
@@ -401,7 +401,7 @@ const options = {
 const resolver = ResolverFactory.createResolver({
 	fileSystem: new CachedInputFileSystem(fs, 4000),
 	resolveToContext: true,
-	contextSubpaths: true,
+	resolveToSubpaths: true,
 });
 
 resolver.resolve({}, __dirname, "pkg/lang", {}, (err, path, result) => {

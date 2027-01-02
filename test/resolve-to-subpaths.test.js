@@ -32,7 +32,7 @@ const createResolver = (exportsField, options) =>
 		useSyncFileSystemCalls: true,
 		conditionNames: ["import"],
 		resolveToContext: true,
-		contextSubpaths: true,
+		resolveToSubpaths: true,
 		...options,
 	});
 
@@ -65,7 +65,7 @@ const languagesResult = [
 	},
 ];
 
-describe("contextSubpaths", () => {
+describe("resolveToSubpaths", () => {
 	it("should resolve a directory to the subpaths exported below it", async () => {
 		const resolver = createResolver(languages);
 		assert.deepStrictEqual(
@@ -160,7 +160,7 @@ describe("contextSubpaths", () => {
 
 	it("should do nothing without resolveToContext or when disabled", async () => {
 		for (const options of [
-			{ contextSubpaths: false },
+			{ resolveToSubpaths: false },
 			{ resolveToContext: false },
 		]) {
 			await assert.rejects(
@@ -171,7 +171,7 @@ describe("contextSubpaths", () => {
 	});
 });
 
-describe("contextSubpaths with the imports field", () => {
+describe("resolveToSubpaths with the imports field", () => {
 	/**
 	 * @param {import("../lib/util/entrypoints").ImportsField} importsField imports field
 	 * @param {Partial<import("../lib/ResolverFactory").UserResolveOptions>=} options additional resolve options
@@ -271,7 +271,7 @@ describe("contextSubpaths with the imports field", () => {
 				resolve(
 					createImportsResolver(
 						{ "#lang/*": "./src/lang/*.js" },
-						{ contextSubpaths: false },
+						{ resolveToSubpaths: false },
 					),
 					"#lang",
 				),
