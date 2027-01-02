@@ -291,6 +291,28 @@ describe("contextSubpaths with the imports field", () => {
 		]);
 	});
 
+	it("should stop at a target without a path", async () => {
+		await assert.rejects(
+			() =>
+				resolve(
+					createImportsResolver({ "#lang/*": ["?raw", "./src/*.js"] }),
+					"#lang",
+				),
+			/Package import #lang is not imported from package/,
+		);
+	});
+
+	it("should keep a literal star in the target of an exact key", async () => {
+		const resolver = createImportsResolver(
+			{ "#lang/a": "./src/*" },
+			{ extensionAlias: { ".js": ".ts" } },
+		);
+		const [{ subpathMappings }] = await resolve(resolver, "#lang");
+		assert.deepStrictEqual(subpathMappings, [
+			{ key: "./a", targets: ["./src/*"] },
+		]);
+	});
+
 	it("should describe the package root, not the issuer", async () => {
 		const resolver = createImportsResolver({ "#lang/*": "./src/*.js" });
 		const result = await new Promise((resolve, reject) => {
