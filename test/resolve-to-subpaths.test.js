@@ -200,11 +200,12 @@ describe("resolveToSubpaths with the imports field", () => {
 			"#lang/internal/*": null,
 			"#lang/other": "pkg/other",
 		});
+		// Only a subpath of another package has a request, an excluded one doesn't
 		const expected = [
 			{
 				path: "/app",
 				subpathMappings: [
-					{ key: "./other", targets: [] },
+					{ key: "./other", targets: [], request: "pkg/other" },
 					{ key: "./internal/*", targets: [] },
 					{ key: "./*", targets: ["./src/lang/*.js"] },
 				],
@@ -227,6 +228,35 @@ describe("resolveToSubpaths with the imports field", () => {
 				},
 			],
 		);
+	});
+
+	it("should report the request of subpaths that lead to another package", async () => {
+		const resolver = createImportsResolver(
+			{
+				"#lang/conditional": { require: "./src/c.js", import: "pkg/c?query" },
+				"#lang/fallback": ["../invalid.js", "pkg/fallback"],
+				"#lang/builtin": "node:fs",
+				"#lang/js": "pkg/index.js",
+				"#lang/pkg/*": "@scope/pkg/*/index",
+				"#lang/*": "./src/lang/*.js",
+			},
+			{ extensionAlias: { ".js": [".ts", ".js"] } },
+		);
+		const [{ subpathMappings }] = await resolve(resolver, "#lang");
+		/** @type {Record<string, string>} */
+		const requests = {};
+		for (const { key, targets, request } of subpathMappings || []) {
+			if (request === undefined) continue;
+			assert.deepStrictEqual(targets, []);
+			requests[key] = request;
+		}
+		assert.deepStrictEqual(requests, {
+			"./conditional": "pkg/c?query",
+			"./fallback": "pkg/fallback",
+			"./builtin": "node:fs",
+			"./js": "pkg/index.js",
+			"./pkg/*": "@scope/pkg/*/index",
+		});
 	});
 
 	it("should report an empty relative wildcard when the directory supplies the capture", async () => {
@@ -296,7 +326,7 @@ describe("resolveToSubpaths with the imports field", () => {
 		const [{ subpathMappings }] = await resolve(resolver, "#lang");
 		assert.deepStrictEqual(subpathMappings, [
 			{ key: "./a/*", targets: ["./src/a/*.js"] },
-			{ key: "./b/*", targets: [] },
+			{ key: "./b/*", targets: [], request: "pkg/*" },
 		]);
 	});
 

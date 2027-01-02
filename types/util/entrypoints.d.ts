@@ -76,4 +76,8 @@ export type SubpathMapping = {
 	 * file paths relative to the package root, every `*` standing for the `*` of `key`; empty when the subpath is excluded or leads to another package
 	 */
 	targets: string[];
+	/**
+	 * request the subpath leads to in another package, with the same `*`, only set for such a subpath
+	 */
+	request?: string | undefined;
 };
