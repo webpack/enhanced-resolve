@@ -339,6 +339,7 @@ const filepath = myResolver.resolveSync(context, parent, specifier);
 | plugins                  | []                          | A list of additional resolve plugins which should be applied                                                                                                                                                                                                                                |
 | resolver                 | undefined                   | A prepared Resolver to which the plugins are attached                                                                                                                                                                                                                                       |
 | resolveToContext         | false                       | Resolve to a context instead of a file                                                                                                                                                                                                                                                      |
+| exportsContext           | false                       | With `resolveToContext`, resolve a directory that `exports` does not export to the subpaths exported below it                                                                                                                                                                               |
 | preferRelative           | false                       | Prefer to resolve module requests as relative request and fallback to resolving as module                                                                                                                                                                                                   |
 | preferAbsolute           | false                       | Prefer to resolve server-relative urls as absolute paths before falling back to resolve in roots                                                                                                                                                                                            |
 | restrictions             | []                          | A list of resolve restrictions                                                                                                                                                                                                                                                              |
@@ -390,6 +391,26 @@ const options = {
 	extensionAlias: { ".js": [".ts", ".js"] },
 	extensionAliasForExports: true,
 };
+```
+
+**`exportsContext`** — with `resolveToContext`, makes a directory request work for a package whose `exports` only lists files below that directory. The result's `path` is the package root, and `exportsMappings` lists the exported subpaths by priority: the first entry whose `key` matches a subpath is the one it resolves with, and empty `targets` mean the package excludes it. A directory `exports` does resolve is returned as usual, without `exportsMappings`:
+
+```js
+// package.json of "pkg":
+// { "exports": { "./lang/*": "./dist/lang/*.js", "./lang/internal/*": null } }
+const resolver = ResolverFactory.createResolver({
+	fileSystem: new CachedInputFileSystem(fs, 4000),
+	resolveToContext: true,
+	exportsContext: true,
+});
+
+resolver.resolve({}, __dirname, "pkg/lang", {}, (err, path, result) => {
+	// path: "/…/node_modules/pkg"
+	// result.exportsMappings: [
+	//   { key: "./internal/*", targets: [] },
+	//   { key: "./*", targets: ["./dist/lang/*.js"] },
+	// ]
+});
 ```
 
 **`conditionNames` + `exportsFields`** — pick which conditions to match in the `exports` field of `package.json`:

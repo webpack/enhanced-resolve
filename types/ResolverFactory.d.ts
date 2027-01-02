@@ -7,6 +7,7 @@ import type {
 	PackageMapPackages,
 } from "./util/packageMap.js";
 import type { TsconfigPathsMap } from "./util/tsconfigFiles.js";
+import type { ExportsMapping } from "./util/entrypoints.js";
 import type { ParsedIdentifier } from "./util/identifier.js";
 import type { AsyncSeriesBailHook, AsyncSeriesHook, SyncHook } from "tapable";
 export type KnownContext = {
@@ -69,6 +70,10 @@ export type BaseResolveRequest = {
 	 * package id the request was resolved to in the package map, to be propagated to resolutions made from the resulting file (`@experimental`, see the `packageMap` option)
 	 */
 	packageId?: string | undefined;
+	/**
+	 * set with the `exportsContext` option, when the requested directory is not exported itself: the exported subpaths below it by priority, `path` is the package root then
+	 */
+	exportsMappings?: ExportsMapping[] | undefined;
 	/**
 	 * inner request for internal usage
 	 */
@@ -426,6 +431,10 @@ export type UserResolveOptions = {
 	 */
 	resolveToContext?: boolean | undefined;
 	/**
+	 * With `resolveToContext`, resolve a directory the package.json `exports` field does not export to the subpaths it exports below that directory, reported as `exportsMappings` of the result
+	 */
+	exportsContext?: boolean | undefined;
+	/**
 	 * A list of resolve restrictions, each an absolute path, a `file:` URL, or a RegExp
 	 */
 	restrictions?: (string | URL | RegExp)[] | undefined;
@@ -554,6 +563,10 @@ export type ResolveOptions = {
 	 * resolve to context
 	 */
 	resolveToContext: boolean;
+	/**
+	 * resolve a directory to the subpaths exported below it
+	 */
+	exportsContext: boolean;
 	/**
 	 * restrictions
 	 */

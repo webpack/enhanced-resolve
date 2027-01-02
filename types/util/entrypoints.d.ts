@@ -2,6 +2,11 @@ export declare var explainSubpathsInConditions: (
 	field: ExportsField | ImportsField | null | undefined,
 	isExports: boolean,
 ) => string | null;
+export declare var getExportsMappings: (
+	exportsField: ExportsField,
+	request: string,
+	conditionNames: Set<string>,
+) => ExportsMapping[];
 export declare var processExportsField: (
 	exportsField: ExportsField,
 ) => FieldProcessor;
@@ -57,3 +62,13 @@ export type FieldKeyInfo = {
 };
 export type MatchTuple =
 	[MappingValue, string, boolean, boolean, string] | null;
+export type ExportsMapping = {
+	/**
+	 * subpath relative to the requested directory, with at most one `*` (e.g. `./*`)
+	 */
+	key: string;
+	/**
+	 * paths relative to the package root, every `*` standing for the `*` of `key`; empty when the package excludes the subpath
+	 */
+	targets: string[];
+};
