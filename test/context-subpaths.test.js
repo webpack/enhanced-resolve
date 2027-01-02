@@ -3,7 +3,7 @@
 const assert = require("assert");
 const { Volume } = require("memfs");
 const { ResolverFactory } = require("../");
-const { getExportsMappings } = require("../lib/util/entrypoints");
+const { getExportsSubpaths } = require("../lib/util/entrypoints");
 const { describe, it } = require("./_runner");
 
 const root = "/app/node_modules/pkg";
@@ -32,21 +32,21 @@ const createResolver = (exportsField, options) =>
 		useSyncFileSystemCalls: true,
 		conditionNames: ["import"],
 		resolveToContext: true,
-		exportsContext: true,
+		contextSubpaths: true,
 		...options,
 	});
 
 /**
  * @param {import("../lib/Resolver")} resolver resolver
  * @param {string} request request
- * @returns {Promise<{ path: string | false, exportsMappings: import("../lib/util/entrypoints").ExportsMapping[] | undefined }[]>} results
+ * @returns {Promise<{ path: string | false, subpathMappings: import("../lib/util/entrypoints").SubpathMapping[] | undefined }[]>} results
  */
 const resolve = (resolver, request) =>
 	new Promise((resolve, reject) => {
 		const results = [];
 		const context = {
-			yield: ({ path, exportsMappings }) => {
-				results.push({ path, exportsMappings });
+			yield: ({ path, subpathMappings }) => {
+				results.push({ path, subpathMappings });
 			},
 		};
 		resolver.resolve({}, "/app", request, context, (err) => {
@@ -61,11 +61,11 @@ const languages = {
 const languagesResult = [
 	{
 		path: root,
-		exportsMappings: [{ key: "./*", targets: ["./es/lang/*.js"] }],
+		subpathMappings: [{ key: "./*", targets: ["./es/lang/*.js"] }],
 	},
 ];
 
-describe("exportsContext", () => {
+describe("contextSubpaths", () => {
 	it("should resolve a directory to the subpaths exported below it", async () => {
 		const resolver = createResolver(languages);
 		assert.deepStrictEqual(
@@ -89,8 +89,8 @@ describe("exportsContext", () => {
 				assert.strictEqual(path, root);
 				assert.deepStrictEqual(
 					/** @type {import("../lib/ResolverFactory").ResolveRequest} */
-					(result).exportsMappings,
-					languagesResult[0].exportsMappings,
+					(result).subpathMappings,
+					languagesResult[0].subpathMappings,
 				);
 				done();
 			},
@@ -110,7 +110,7 @@ describe("exportsContext", () => {
 	it("should prefer a directory the exports field resolves", async () => {
 		assert.deepStrictEqual(
 			await resolve(createResolver({ "./*": "./*" }), "pkg/lib/lang"),
-			[{ path: `${root}/lib/lang`, exportsMappings: undefined }],
+			[{ path: `${root}/lib/lang`, subpathMappings: undefined }],
 		);
 	});
 
@@ -123,7 +123,7 @@ describe("exportsContext", () => {
 			[
 				{
 					path: root,
-					exportsMappings: [{ key: "./*", targets: ["./es/*.js"] }],
+					subpathMappings: [{ key: "./*", targets: ["./es/*.js"] }],
 				},
 			],
 		);
@@ -160,7 +160,7 @@ describe("exportsContext", () => {
 
 	it("should do nothing without resolveToContext or when disabled", async () => {
 		for (const options of [
-			{ exportsContext: false },
+			{ contextSubpaths: false },
 			{ resolveToContext: false },
 		]) {
 			await assert.rejects(
@@ -171,9 +171,171 @@ describe("exportsContext", () => {
 	});
 });
 
-describe("getExportsMappings", () => {
+describe("contextSubpaths with the imports field", () => {
+	/**
+	 * @param {import("../lib/util/entrypoints").ImportsField} importsField imports field
+	 * @param {Partial<import("../lib/ResolverFactory").UserResolveOptions>=} options additional resolve options
+	 * @returns {import("../lib/Resolver")} context resolver
+	 */
+	const createImportsResolver = (importsField, options) =>
+		createResolver(languages, {
+			fileSystem: /** @type {import("../").FileSystem} */ (
+				/** @type {unknown} */ (
+					Volume.fromJSON({
+						"/app/package.json": JSON.stringify({ imports: importsField }),
+						"/app/src/lang/a.js": "",
+						[`${root}/package.json`]: JSON.stringify({
+							name: "pkg",
+							exports: languages,
+						}),
+					})
+				)
+			),
+			...options,
+		});
+
+	it("should resolve a directory to the subpaths imported below it", async () => {
+		const resolver = createImportsResolver({
+			"#lang/*": { import: "./src/lang/*.js" },
+			"#lang/internal/*": null,
+			"#lang/other": "pkg/other",
+		});
+		const expected = [
+			{
+				path: "/app",
+				subpathMappings: [
+					{ key: "./other", targets: [] },
+					{ key: "./internal/*", targets: [] },
+					{ key: "./*", targets: ["./src/lang/*.js"] },
+				],
+			},
+		];
+		assert.deepStrictEqual(await resolve(resolver, "#lang"), expected);
+		assert.deepStrictEqual(await resolve(resolver, "#lang/"), expected);
+	});
+
+	it("should handle a request that is imported as a file", async () => {
+		assert.deepStrictEqual(
+			await resolve(
+				createImportsResolver({ "#src/*": "./src/*.js" }),
+				"#src/lang",
+			),
+			[
+				{
+					path: "/app",
+					subpathMappings: [{ key: "./*", targets: ["./src/lang/*.js"] }],
+				},
+			],
+		);
+	});
+
+	it("should prefer a directory the imports field resolves", async () => {
+		assert.deepStrictEqual(
+			await resolve(
+				createImportsResolver({ "#src/*": "./src/*" }),
+				"#src/lang",
+			),
+			[{ path: "/app/src/lang", subpathMappings: undefined }],
+		);
+	});
+
+	it("should follow an import to another package", async () => {
+		assert.deepStrictEqual(
+			await resolve(
+				createImportsResolver({ "#pkg/*": "pkg/*" }),
+				"#pkg/lib/lang",
+			),
+			languagesResult,
+		);
+	});
+
+	it("should keep failing when nothing is imported below the directory", async () => {
+		const resolver = createImportsResolver({
+			"#lang/*": "pkg/lib/lang/*",
+			"#missing": "./missing",
+		});
+		await assert.rejects(
+			() => resolve(resolver, "#lang"),
+			/Package import #lang is not imported from package/,
+		);
+		await assert.rejects(
+			() => resolve(resolver, "#lang/"),
+			/Resolving to directories is not possible with the imports field/,
+		);
+		await assert.rejects(
+			() => resolve(resolver, "#missing"),
+			/Can't resolve '#missing'/,
+		);
+		await assert.rejects(
+			() =>
+				resolve(
+					createImportsResolver(
+						{ "#lang/*": "./src/lang/*.js" },
+						{ contextSubpaths: false },
+					),
+					"#lang",
+				),
+			/Package import #lang is not imported from package/,
+		);
+	});
+
+	it("should apply extension aliases where the field does", async () => {
+		const extensionAlias = { ".js": [".ts", ".js"], ".mjs": ".mts" };
+		assert.deepStrictEqual(
+			await resolve(
+				createImportsResolver(
+					{ "#lang/*": ["./src/*.js", "./src/*.mjs", "./src/*.json"] },
+					{ extensionAlias },
+				),
+				"#lang",
+			),
+			[
+				{
+					path: "/app",
+					subpathMappings: [
+						{
+							key: "./*",
+							targets: [
+								"./src/*.ts",
+								"./src/*.js",
+								"./src/*.mts",
+								"./src/*.json",
+							],
+						},
+					],
+				},
+			],
+		);
+		assert.deepStrictEqual(
+			await resolve(
+				createResolver(languages, { extensionAlias }),
+				"pkg/lib/lang",
+			),
+			languagesResult,
+		);
+		assert.deepStrictEqual(
+			await resolve(
+				createResolver(languages, {
+					extensionAlias,
+					extensionAliasForExports: true,
+				}),
+				"pkg/lib/lang",
+			),
+			[
+				{
+					path: root,
+					subpathMappings: [
+						{ key: "./*", targets: ["./es/lang/*.ts", "./es/lang/*.js"] },
+					],
+				},
+			],
+		);
+	});
+});
+
+describe("getExportsSubpaths", () => {
 	const conditions = new Set(["import"]);
-	/** @type {{ name: string, field: import("../lib/util/entrypoints").ExportsField, request: string, expected: import("../lib/util/entrypoints").ExportsMapping[] }[]} */
+	/** @type {{ name: string, field: import("../lib/util/entrypoints").ExportsField, request: string, expected: import("../lib/util/entrypoints").SubpathMapping[] }[]} */
 	const cases = [
 		{
 			name: "sorts exact keys first, then by specificity",
@@ -251,7 +413,7 @@ describe("getExportsMappings", () => {
 	for (const { name, field, request, expected } of cases) {
 		it(name, () => {
 			assert.deepStrictEqual(
-				getExportsMappings(field, request, conditions),
+				getExportsSubpaths(field, request, conditions),
 				expected,
 			);
 		});

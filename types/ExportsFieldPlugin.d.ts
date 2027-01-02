@@ -2,6 +2,7 @@ export = ExportsFieldPlugin;
 /** @import Resolver from "./Resolver.js" */
 /** @import { JsonObject } from "./util/fs.js" */
 /** @import { ResolveContext, ResolveRequest, ResolveStepHook } from "./ResolverFactory.js" */
+/** @import { SubpathsTarget } from "./resolveSubpaths.js" */
 /** @import { ExportsField, FieldProcessor } from "./util/entrypoints.js" */
 declare class ExportsFieldPlugin {
 	source: string | ResolveStepHook;
@@ -9,7 +10,7 @@ declare class ExportsFieldPlugin {
 	conditionNames: Set<string>;
 	fieldName: string | string[];
 	restrictions: boolean;
-	contextTarget: string | ResolveStepHook | undefined;
+	subpathsTarget: SubpathsTarget | undefined;
 	/** @type {WeakMap<JsonObject, FieldProcessor | null>} */
 	_fieldProcessorCache: WeakMap<JsonObject, FieldProcessor | null>;
 	/**
@@ -18,7 +19,7 @@ declare class ExportsFieldPlugin {
 	 * @param {string | string[]} fieldNamePath name path
 	 * @param {string | ResolveStepHook} target target
 	 * @param {boolean=} restrictions whether `restrictions` are configured (enables exports-target fallback when a target is filtered out)
-	 * @param {(string | ResolveStepHook)=} contextTarget target for a directory that is not exported itself but has exported subpaths, such a request fails without it
+	 * @param {SubpathsTarget=} subpathsTarget where a directory goes that is not exported itself but has exported subpaths, such a request fails without it
 	 */
 	constructor(
 		source: string | ResolveStepHook,
@@ -26,15 +27,15 @@ declare class ExportsFieldPlugin {
 		fieldNamePath: string | string[],
 		target: string | ResolveStepHook,
 		restrictions?: boolean | undefined,
-		contextTarget?: (string | ResolveStepHook) | undefined,
+		subpathsTarget?: SubpathsTarget | undefined,
 	);
 	/**
 	 * Resolves a request that is not exported itself to the subpaths exported
-	 * below it, or fails when there are none or `contextTarget` is not set.
+	 * below it, or calls back with the reason when there are none.
 	 * @param {Resolver} resolver the resolver
 	 * @param {ResolveRequest} request request
 	 * @param {ResolveContext} resolveContext resolve context
-	 * @param {Error} error why the request itself is not exported
+	 * @param {Error} reason why the request itself does not resolve
 	 * @param {(err?: null | Error, result?: null | ResolveRequest) => void} callback callback
 	 * @returns {void}
 	 */
@@ -42,7 +43,7 @@ declare class ExportsFieldPlugin {
 		resolver: Resolver,
 		request: ResolveRequest,
 		resolveContext: ResolveContext,
-		error: Error,
+		reason: Error,
 		callback: (err?: null | Error, result?: null | ResolveRequest) => void,
 	): void;
 	/**
@@ -58,4 +59,5 @@ import type {
 	ResolveRequest,
 	ResolveStepHook,
 } from "./ResolverFactory.js";
+import type { SubpathsTarget } from "./resolveSubpaths.js";
 import type { FieldProcessor } from "./util/entrypoints.js";
