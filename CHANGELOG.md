@@ -1,5 +1,15 @@
 # enhanced-resolve
 
+## 5.29.0
+
+### Minor Changes
+
+- Add the `resolveToSubpaths` option to resolve a directory to the subpaths mapped below it. (by [@alexander-akait](https://github.com/alexander-akait) in [#767](https://github.com/webpack/enhanced-resolve/pull/767))
+
+### Patch Changes
+
+- Keep `$` sequences of a request literally in `exports` and `imports` pattern targets. (by [@alexander-akait](https://github.com/alexander-akait) in [#767](https://github.com/webpack/enhanced-resolve/pull/767))
+
 ## 5.28.0
 
 ### Minor Changes
