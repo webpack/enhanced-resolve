@@ -291,6 +291,95 @@ describe("contextSubpaths with the imports field", () => {
 		]);
 	});
 
+	it("should describe the package root, not the issuer", async () => {
+		const resolver = createImportsResolver({ "#lang/*": "./src/*.js" });
+		const result = await new Promise((resolve, reject) => {
+			resolver.resolve({}, "/app/src", "#lang", {}, (err, _path, request) =>
+				err ? reject(err) : resolve(request),
+			);
+		});
+		assert.strictEqual(result.path, "/app");
+		assert.strictEqual(result.relativePath, ".");
+	});
+
+	it("should reject the targets a file request rejects", async () => {
+		await assert.rejects(
+			() =>
+				resolve(createImportsResolver({ "#lang/*": "./src//*.js" }), "#lang"),
+			/Package import #lang is not imported from package/,
+		);
+	});
+
+	it("should report the files that file requests resolve to", async () => {
+		const importsField = {
+			"#src/*": "./src/*",
+			"#js/*": "./src/*.js?raw",
+			"#twice/*": "./twice/*/*",
+			"#in/*/a.js": "./src/*/a.js",
+		};
+		const files = {
+			"/app/package.json": JSON.stringify({ imports: importsField }),
+			"/app/src/a.ts": "",
+			"/app/src/b.js": "",
+			"/app/src/c.css": "",
+			"/app/src/x/a.js": "",
+			"/app/src/x/y/a.js": "",
+			"/app/twice/d.js/d.ts": "",
+		};
+		const fileSystem = /** @type {import("../").FileSystem} */ (
+			/** @type {unknown} */ (Volume.fromJSON(files))
+		);
+		const options = { fileSystem, extensionAlias: { ".js": [".ts", ".js"] } };
+		const contextResolver = createImportsResolver({}, options);
+		const fileResolver = createImportsResolver(
+			{},
+			{ ...options, resolveToContext: false },
+		);
+		for (const [request, subpaths] of Object.entries({
+			"#src": ["./a.js", "./a.ts", "./b.js", "./c.css", "./x/a.js"],
+			"#js": ["./a", "./b", "./x/a"],
+			"#twice": ["./d.js"],
+			"#in/x": ["./a.js", "./y/a.js"],
+		})) {
+			const [{ subpathMappings = [] }] = await resolve(
+				contextResolver,
+				request,
+			);
+			for (const subpath of subpaths) {
+				const [{ path: expected }] = await resolve(
+					fileResolver,
+					request + subpath.slice(1),
+				);
+				/** @type {string[]} */
+				let candidates = [];
+				for (const { key, targets } of subpathMappings) {
+					const [prefix, suffix] = key.split("*", 2);
+					if (
+						suffix === undefined
+							? key === subpath
+							: subpath.length >= key.length &&
+								subpath.startsWith(prefix) &&
+								subpath.endsWith(suffix)
+					) {
+						const text = subpath.slice(
+							prefix.length,
+							suffix ? -suffix.length : undefined,
+						);
+						candidates = targets.map(
+							(target) => `/app${target.slice(1).split("*").join(text)}`,
+						);
+						break;
+					}
+				}
+				assert.strictEqual(
+					candidates.find((file) => file in files),
+					expected,
+					`${request} ${subpath}`,
+				);
+			}
+		}
+	});
+
 	it("should apply extension aliases where the field does", async () => {
 		const extensionAlias = { ".js": [".ts", ".js"], ".mjs": ".mts" };
 		assert.deepStrictEqual(
@@ -363,7 +452,6 @@ describe("getExportsSubpaths", () => {
 				{ key: "./internal/*", targets: [] },
 				{ key: "./*.css", targets: ["./css/*.css"] },
 				{ key: "./*", targets: ["./lang/*.js"] },
-				{ key: "./*", targets: ["./dist/lang/*.js"] },
 			],
 		},
 		{
@@ -410,6 +498,35 @@ describe("getExportsSubpaths", () => {
 			expected: [
 				{ key: "./bad/*", targets: [] },
 				{ key: "./*", targets: ["./*.js"] },
+			],
+		},
+		{
+			name: "returns nothing when an exclusion covers the other entries",
+			field: { "./dir/*": null, "./*": "./dist/*" },
+			request: "./dir",
+			expected: [],
+		},
+		{
+			name: "checks the path of a target and drops its query and fragment",
+			field: {
+				"./a/*": "./a/*.js?source=./src/../original",
+				"./b/*": "./..?raw",
+				"./c/*": "./c/*.js#hash",
+			},
+			request: ".",
+			expected: [
+				{ key: "./a/*", targets: ["./a/*.js"] },
+				{ key: "./b/*", targets: [] },
+				{ key: "./c/*", targets: ["./c/*.js"] },
+			],
+		},
+		{
+			name: "supports a directory that ends inside of the suffix",
+			field: { "./*/a.js": "./dist/*/a.js" },
+			request: "./x",
+			expected: [
+				{ key: "./*/a.js", targets: ["./dist/x/*/a.js"] },
+				{ key: "./a.js", targets: ["./dist/x/a.js"] },
 			],
 		},
 		{

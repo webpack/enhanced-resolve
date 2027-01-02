@@ -73,7 +73,7 @@ export type SubpathMapping = {
 	 */
 	key: string;
 	/**
-	 * paths relative to the package root, every `*` standing for the `*` of `key`; empty when the subpath is excluded or leads to another package
+	 * file paths relative to the package root, every `*` standing for the `*` of `key`; empty when the subpath is excluded or leads to another package
 	 */
 	targets: string[];
 };
