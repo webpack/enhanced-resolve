@@ -393,7 +393,7 @@ const options = {
 };
 ```
 
-**`resolveToSubpaths`** — with `resolveToContext`, makes a directory request work when the package.json `exports` or `imports` field only maps files below that directory. The result's `path` is the package root, and `subpathMappings` lists the mapped subpaths by priority: the first entry whose `key` matches a subpath is the one it resolves with, and empty `targets` mean the subpath is excluded or leads to another package. A directory the field does resolve is returned as usual, without `subpathMappings`:
+**`resolveToSubpaths`** — with `resolveToContext`, makes a directory request work when the package.json `exports` or `imports` field only maps files below that directory. The result's `path` is the package root, and `subpathMappings` lists the mapped subpaths by priority: the first entry whose `key` matches a subpath is the one it resolves with, and empty `targets` mean the subpath is excluded or leads to another package. A directory the field does resolve is returned as usual, without `subpathMappings`. The mappings only describe the field: options that rewrite a request before the field is looked up, such as `alias` or `extensionAlias`, can lead a subpath elsewhere, so resolve the full request to get its file:
 
 ```js
 // package.json of "pkg":
