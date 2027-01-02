@@ -229,6 +229,15 @@ describe("resolveToSubpaths with the imports field", () => {
 		);
 	});
 
+	it("should report an empty relative wildcard when the directory supplies the capture", async () => {
+		const resolver = createImportsResolver({ "#*b": "./special/*-impl.js" });
+		const [{ subpathMappings }] = await resolve(resolver, "#a");
+		assert.deepStrictEqual(subpathMappings, [
+			{ key: "./*b", targets: ["./special/a/*-impl.js"] },
+			{ key: "./b", targets: ["./special/a/-impl.js"] },
+		]);
+	});
+
 	it("should prefer a directory the imports field resolves", async () => {
 		assert.deepStrictEqual(
 			await resolve(
@@ -549,6 +558,33 @@ describe("getExportsSubpaths", () => {
 			expected: [
 				{ key: "./*/a.js", targets: ["./dist/x/*/a.js"] },
 				{ key: "./a.js", targets: ["./dist/x/a.js"] },
+			],
+		},
+		{
+			name: "keeps the suffix when the directory supplies the entire wildcard capture",
+			field: { "./*b": "./special/*-impl.js" },
+			request: "./a",
+			expected: [
+				{ key: "./*b", targets: ["./special/a/*-impl.js"] },
+				{ key: "./b", targets: ["./special/a/-impl.js"] },
+			],
+		},
+		{
+			name: "does not match an empty original wildcard",
+			field: { "./a/b*": "./special/*-impl.js", "./*": "./dist/*.js" },
+			request: "./a",
+			expected: [
+				{ key: "./b*", targets: ["./special/*-impl.js"] },
+				{ key: "./*", targets: ["./dist/a/*.js"] },
+			],
+		},
+		{
+			name: "keeps a higher priority exact exclusion",
+			field: { "./*b": "./special/*-impl.js", "./a/b": null },
+			request: "./a",
+			expected: [
+				{ key: "./b", targets: [] },
+				{ key: "./*b", targets: ["./special/a/*-impl.js"] },
 			],
 		},
 		{
